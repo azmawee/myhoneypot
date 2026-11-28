@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>myhoneypot - FreeBSD.my Honeypot Data</title>
+<meta name="description" content="Static dashboard for FreeBSD.my public honeypot data.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="config.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap head-row">
+    <div>
+      <div class="kicker">FREEBSD.MY / MALAYSIA</div>
+      <h1>myhoneypot</h1>
+      <p>Public, aggregated honeypot data for statistics, maps, and research.</p>
+    </div>
+    <nav>
+      <a href="https://freebsd.my/serangan/">Live stats</a>
+      <a href="https://freebsd.my/serangan/data.php">API docs</a>
+      <a href="examples/widget.html">Widget</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="notice" id="source-note">Loading public data...</section>
+
+  <section class="cards" aria-label="Summary">
+    <article><span>Total hits</span><strong id="hits">-</strong></article>
+    <article><span>Unique sources</span><strong id="sources">-</strong></article>
+    <article><span>Active lures</span><strong id="lures">-</strong></article>
+    <article><span>Weak logins</span><strong id="weak">-</strong></article>
+  </section>
+
+  <section class="meta-row">
+    <span>Schema <b id="schema">-</b></span>
+    <span>Generated <b id="generated">-</b></span>
+  </section>
+
+  <section class="grid">
+    <article class="panel">
+      <h2>OWASP</h2>
+      <div id="owasp-list"></div>
+    </article>
+    <article class="panel">
+      <h2>Attack types</h2>
+      <div id="attack-list"></div>
+    </article>
+    <article class="panel">
+      <h2>Countries</h2>
+      <div id="country-list"></div>
+    </article>
+    <article class="panel">
+      <h2>Top sources</h2>
+      <div id="sources-list" class="rows"></div>
+    </article>
+    <article class="panel wide">
+      <h2>Recent events</h2>
+      <div id="recent-list" class="rows"></div>
+    </article>
+    <article class="panel wide">
+      <h2>Top lures</h2>
+      <div id="lures-list" class="rows"></div>
+    </article>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <span>Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/</span>
+  <a href="https://freebsd.my/privasi/#honeypot-data">Privacy</a>
+</footer>
+</body>
+</html>
