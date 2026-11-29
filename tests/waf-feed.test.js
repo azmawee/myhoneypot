@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const schema = require('../assets/waf-schema.js');
+const root = path.join(__dirname, '..');
+const sample = JSON.parse(fs.readFileSync(path.join(root, 'data', 'sample-waf-feed.json'), 'utf8'));
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+test('sample WAF feed validates', () => {
+  assert.deepEqual(schema.validate(sample), []);
+  assert.equal(sample.schema_version, 1);
+  assert.equal(sample.feed, 'waf-trends');
+});
+
+test('WAF feed rejects private fields', () => {
+  const bad = clone(sample);
+  bad.rules[0].user_agent = 'test-agent';
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error.indexOf('private field exposed: rules[0].user_agent') === 0));
+});
+
+test('WAF feed challenge needs critical and count', () => {
+  const bad = clone(sample);
+  bad.rules[0].critical = 0;
+  bad.rules[0].count = 19;
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error === 'rules[0].challenge requires a critical signal'));
+  assert.ok(errors.some((error) => error === 'rules[0].challenge requires count >= 20'));
+});
+
+test('live WAF feed validates when explicitly requested', async (context) => {
+  const url = process.env.MYHONEYPOT_LIVE_WAF_URL;
+  if (!url) {
+    context.skip('set MYHONEYPOT_LIVE_WAF_URL to enable live validation');
+    return;
+  }
+  const response = await fetch(url);
+  assert.equal(response.ok, true);
+  const data = await response.json();
+  assert.deepEqual(schema.validate(data), []);
+});

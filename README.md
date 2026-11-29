@@ -36,12 +36,13 @@ The source of truth is the live API on `freebsd.my`. This repo only consumes it.
 
 ## Live endpoints
 
-All endpoints are GET, public, and need no auth or API key. CORS is `*`. Data is a snapshot refreshed about every 5 minutes. There is no SLA. Check `schema_version` before relying on a new format.
+All endpoints are GET, public, and need no auth or API key. CORS is `*`. API, map, and WAF feed use `Cache-Control: public, max-age=300`. Downloads use `no-store`. No rate limit is published, so poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Check `schema_version` before relying on a new format.
 
 | Endpoint | Output | Use |
 | --- | --- | --- |
 | `https://freebsd.my/serangan/api.php` | Full JSON | Statistics, sources, recent events, lures |
 | `https://freebsd.my/serangan/map.php` | Map JSON | Embed widget |
+| `https://freebsd.my/serangan/waf-feed.php` | WAF trend JSON | Vendor-neutral monitoring suggestions |
 | `https://freebsd.my/serangan/download.php?format=json` | JSON download | Full snapshot attachment |
 | `https://freebsd.my/serangan/download.php?format=csv` | CSV download | Active lure table |
 | `https://freebsd.my/serangan/download.php?format=txt` | Text download | Readable report |
@@ -91,6 +92,30 @@ Top level fields from `schema_version: 1`:
 
 `attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
+### WAF trend feed
+
+The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. An alert fires when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. `challenge` is suggested only when a critical signal has `count >= 20`.
+
+```json
+{
+  "schema_version": 1,
+  "feed": "waf-trends",
+  "generated_at": "2026-11-28T17:20:00+00:00",
+  "ttl_seconds": 300,
+  "windows": {"short": "6h", "long": "24h"},
+  "signals": [
+    {"kind": "attack_type", "value": "Command Injection Attempt", "count": 4835, "recent": 1210, "delta_pct": 0, "critical": 0}
+  ],
+  "rules": [
+    {"id": "hp-v1-8f2c1a4d9e6b05f3", "action": "monitor", "match": {"field": "tag", "operator": "equals", "value": "attack_type:Command Injection Attempt"}, "confidence": 0.95, "expires_at": "2026-11-28T23:20:00+00:00"}
+  ],
+  "alerts": [],
+  "revoked_rule_ids": []
+}
+```
+
+The full sanitized snapshot is in `data/sample-waf-feed.json`. Validate it with `assets/waf-schema.js`.
+
 Example fetch:
 
 ```js
@@ -102,11 +127,13 @@ const data = await res.json();
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
-<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css">
-<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js" defer></script>
+<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css?v=20261129">
+<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js?v=20261129" defer></script>
 ```
 
-See `examples/widget.html` for a full page.
+See `examples/widget.html` for a full page. The `v=20261129` query pins the published v2 widget. Do not change the widget source to use this example. Regenerate the query when the widget is republished.
+
+SRI needs `Access-Control-Allow-Origin` on cross-origin assets, which the live static files do not currently send. When that header is available, add `integrity` and `crossorigin="anonymous"` using these SHA-384 hashes: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-dftkKPEB+XmewhBYBuP02eIZfGk+/jQenKoMnbMQ0xkFjwyAMV3swIacWaq/XCx4`.
 
 ## Privacy and terms
 
@@ -119,19 +146,27 @@ See `examples/widget.html` for a full page.
 
 ## Testing
 
+Public tests need only Node.js. They validate the sanitized snapshots, schemas, README contract, and malformed payload rejection.
+
 ```sh
 node --test tests/*.test.js
-php tests/aggregator-regression.php
-php tests/lures-regression.php
 ```
 
 Optional live validation:
 
 ```sh
 MYHONEYPOT_LIVE_API_URL=https://freebsd.my/serangan/api.php node --test tests/api-consistency.test.js
+MYHONEYPOT_LIVE_WAF_URL=https://freebsd.my/serangan/waf-feed.php node --test tests/waf-feed.test.js
 ```
 
-The schema test validates the sample snapshot and rejects malformed payloads. The API consistency test checks that the README contract matches `schema.REQUIRED` and only touches the live API when `MYHONEYPOT_LIVE_API_URL` is set. The aggregator regression test checks label normalization, field whitelisting, and timestamp bucketing. Point `FREEBSDMY_ROOT` at the source checkout when running the PHP test outside the server.
+Internal PHP regression tests are not part of the public runtime and need the source checkout on disk.
+
+```sh
+FREEBSDMY_ROOT=/path/to/freebsd.my php tests/aggregator-regression.php
+FREEBSDMY_ROOT=/path/to/freebsd.my php tests/lures-regression.php
+```
+
+`tests/aggregator-regression.php` defaults to `/maui6/www/freebsd.my`. Set `FREEBSDMY_ROOT` when running elsewhere. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
 
 ## Portfolio notes
 
@@ -146,6 +181,7 @@ This project demonstrates:
 ## Links
 
 - Live stats: [https://freebsd.my/serangan/](https://freebsd.my/serangan/)
+- WAF feed: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/serangan/waf-feed.php)
 - API docs: [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php)
 - Privacy: [https://freebsd.my/privasi/#honeypot-data](https://freebsd.my/privasi/#honeypot-data)
 - Main site: [https://freebsd.my/](https://freebsd.my/)
