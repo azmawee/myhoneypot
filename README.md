@@ -125,7 +125,13 @@ php tests/aggregator-regression.php
 php tests/lures-regression.php
 ```
 
-The schema test validates the sample snapshot and rejects malformed payloads. The aggregator regression test checks label normalization, field whitelisting, and timestamp bucketing. Point `FREEBSDMY_ROOT` at the source checkout when running the PHP test outside the server.
+Optional live validation:
+
+```sh
+MYHONEYPOT_LIVE_API_URL=https://freebsd.my/serangan/api.php node --test tests/api-consistency.test.js
+```
+
+The schema test validates the sample snapshot and rejects malformed payloads. The API consistency test checks that the README contract matches `schema.REQUIRED` and only touches the live API when `MYHONEYPOT_LIVE_API_URL` is set. The aggregator regression test checks label normalization, field whitelisting, and timestamp bucketing. Point `FREEBSDMY_ROOT` at the source checkout when running the PHP test outside the server.
 
 ## Portfolio notes
 
