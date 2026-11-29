@@ -90,7 +90,7 @@ Top level fields from `schema_version: 1`:
 - `lures_count`
 - `lures`
 
-`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version.
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
 A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:20:00+00:00` looks like this. Live values change.
 

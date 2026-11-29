@@ -23,7 +23,7 @@
     ];
 
     var ARRAY_FIELDS = ['signals', 'rules', 'alerts', 'revoked_rule_ids'];
-    var PRIVATE_FIELDS = ['ip', 'cf_ip', 'ip_salt', 'secret', 'password', 'session_id', 'session_key', 'token', 'tokens', 'user_agent', 'referer', 'body', 'post', 'ptr', 'audit', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
+    var PRIVATE_FIELDS = ['ip', 'cf_ip', 'ip_salt', 'secret', 'password', 'password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'session_id', 'session_key', 'token', 'tokens', 'user_agent', 'referer', 'body', 'body_preview', 'post', 'ptr', 'audit', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
     var KINDS = ['attack_type', 'owasp', 'path', 'country'];
     var WINDOWS = ['6h', '24h', 'all'];
     var ACTIONS = ['monitor', 'challenge'];

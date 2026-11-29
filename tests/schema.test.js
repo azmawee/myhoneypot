@@ -59,3 +59,24 @@ test('public privacy field aliases are rejected', () => {
     assert.ok(schema.validate(payload).some((error) => error === 'private field exposed: totals.' + field), field);
   }
 });
+
+test('submission lure aliases are rejected', () => {
+  const fields = ['password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'body_preview'];
+  for (const field of fields) {
+    const payload = JSON.parse(JSON.stringify(sample));
+    if (!Array.isArray(payload.admin_activity) || payload.admin_activity.length === 0) {
+      payload.admin_activity = [{}];
+    }
+    payload.admin_activity[0][field] = 'private';
+    assert.ok(schema.validate(payload).some((error) => error === 'private field exposed: admin_activity[0].' + field), field);
+  }
+});
+
+test('derived intent counts validate without raw submission fields', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  if (!Array.isArray(payload.admin_activity) || payload.admin_activity.length === 0) {
+    payload.admin_activity = [{}];
+  }
+  payload.admin_activity[0].intent_counts = { credential_attempt: 2 };
+  assert.deepEqual(schema.validate(payload), []);
+});

@@ -34,6 +34,16 @@ test('WAF feed rejects privacy field aliases', () => {
   }
 });
 
+test('WAF feed rejects submission lure aliases', () => {
+  const fields = ['password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'body_preview'];
+  for (const field of fields) {
+    const bad = clone(sample);
+    bad.rules[0][field] = 'private';
+    const errors = schema.validate(bad);
+    assert.ok(errors.some((error) => error === 'private field exposed: rules[0].' + field), field);
+  }
+});
+
 test('WAF feed challenge needs critical and count', () => {
   const bad = clone(sample);
   bad.rules[0].critical = 0;
