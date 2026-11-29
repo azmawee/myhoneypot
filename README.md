@@ -241,7 +241,7 @@ FREEBSDMY_ROOT=/path/to/freebsd.my php tests/lures-regression.php
 
 Set `FREEBSDMY_ROOT` to your local checkout path. The tests exit with an error when it is unset. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
 
-## Portfolio notes
+## Engineering highlights
 
 This project demonstrates:
 
