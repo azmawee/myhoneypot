@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 $root = (string) getenv('FREEBSDMY_ROOT');
-if ($root === '') {
-    $root = '/maui6/www/freebsd.my';
+if ($root === '' || !is_dir($root)) {
+    fwrite(STDERR, "FREEBSDMY_ROOT must point to a local freebsd.my checkout\n");
+    exit(1);
 }
 
 require_once $root . '/wp-admin/inc/bootstrap.php';

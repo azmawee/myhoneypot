@@ -50,3 +50,12 @@ test('private field is rejected', () => {
   payload.totals.ip = '203.0.113.1';
   assert.ok(schema.validate(payload).some((error) => error.startsWith('private field exposed: totals.ip')));
 });
+
+test('public privacy field aliases are rejected', () => {
+  const fields = ['session_key', 'token', 'tokens', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
+  for (const field of fields) {
+    const payload = JSON.parse(JSON.stringify(sample));
+    payload.totals[field] = 'private';
+    assert.ok(schema.validate(payload).some((error) => error === 'private field exposed: totals.' + field), field);
+  }
+});

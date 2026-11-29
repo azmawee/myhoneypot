@@ -24,6 +24,16 @@ test('WAF feed rejects private fields', () => {
   assert.ok(errors.some((error) => error.indexOf('private field exposed: rules[0].user_agent') === 0));
 });
 
+test('WAF feed rejects privacy field aliases', () => {
+  const fields = ['session_key', 'token', 'tokens', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
+  for (const field of fields) {
+    const bad = clone(sample);
+    bad.rules[0][field] = 'private';
+    const errors = schema.validate(bad);
+    assert.ok(errors.some((error) => error === 'private field exposed: rules[0].' + field), field);
+  }
+});
+
 test('WAF feed challenge needs critical and count', () => {
   const bad = clone(sample);
   bad.rules[0].critical = 0;

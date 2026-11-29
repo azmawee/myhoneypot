@@ -36,7 +36,7 @@ The source of truth is the live API on `freebsd.my`. This repo only consumes it.
 
 ## Live endpoints
 
-All endpoints are GET, public, and need no auth or API key. CORS is `*`. API, map, and WAF feed use `Cache-Control: public, max-age=300`. Downloads use `no-store`. No rate limit is published, so poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Check `schema_version` before relying on a new format.
+These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` for API, map, and WAF feed, and `no-store` for downloads. No rate limit is published, so poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format.
 
 | Endpoint | Output | Use |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ cd myhoneypot
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The dashboard uses the live API by default. If the API is unavailable, it falls back to `data/sample-api.json`.
+Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API cannot be fetched or fails schema validation, it falls back to `data/sample-api.json`. The embed widget shows `Data tidak tersedia` when its map feed fails.
 
 No build step, package manager, database, or secret is needed.
 
@@ -92,7 +92,7 @@ Top level fields from `schema_version: 1`:
 
 `attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
-A reduced `api.php` response looks like this. Live values change.
+A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:20:00+00:00` looks like this. Live values change.
 
 ```json
 {
@@ -117,7 +117,9 @@ A reduced `api.php` response looks like this. Live values change.
 
 ### WAF trend feed
 
-The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. An alert fires when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. `challenge` is suggested only when a critical signal has `count >= 20`.
+The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. The current generator alerts when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. The public validator does not enforce that alert policy. `challenge` is suggested only when a critical signal has `count >= 20`.
+
+A reduced example looks like this. Use `data/sample-waf-feed.json` for validation.
 
 ```json
 {
@@ -150,6 +152,8 @@ The feed is a signal source. It does not expose request line data, IP addresses,
 | AIOS | custom `.htaccess` rules | `REQUEST_URI` and `THE_REQUEST` patterns | You paste rules. AIOS does not fetch the feed. |
 | SHIELD-X | custom reputation feed URL | IP, hostname, and user agent block entries | This feed does not publish those entries, so the format does not match. |
 
+Vendor UI paths and plan limits are external notes and can change. Verify them in the vendor docs before applying rules.
+
 Map feed fields before you write a rule:
 
 - `country`: Cloudflare `ip.geoip.country eq "US"`. Do not assume AIOS or Wordfence has country data.
@@ -172,12 +176,12 @@ and not http.request.uri.path starts_with "/wp-json/"
 and not http.request.uri.path contains "/wp-cron.php"
 ```
 
-Use the Cloudflare Rulesets API to add or remove rules. Store `rule.id`, feed ETag, and `generated_at` in the rule description. Remove rules with IDs in `revoked_rule_ids`.
+Use the Cloudflare Rulesets API to add or remove rules. When the feed sends an ETag, store `rule.id`, the ETag, and `generated_at` in the rule description. Remove rules with IDs in `revoked_rule_ids`.
 
 Safe rollout:
 
-- Poll at most once every 5 minutes. Send `If-None-Match` with the stored ETag.
-- Ignore a response when `generated_at` is more than 15 minutes old. Ignore a rule when its `expires_at` has passed.
+- Poll at most once every 5 minutes. When an ETag is present, send `If-None-Match` with the stored value.
+- Ignore a response when `generated_at` is more than 15 minutes old. The full feed includes `expires_at`. Treat a rule without it as unusable, because the validator does not require it.
 - Log for 24 to 48 hours before you challenge traffic.
 - Use Managed Challenge for `action: challenge`. The feed never emits `block`. Use Block only after manual review shows no false positives.
 - Exclude `wp-login.php`, `wp-admin/admin-ajax.php`, `/wp-json/`, `wp-cron.php`, logged-in users, and your own IP.
@@ -198,15 +202,15 @@ const data = await res.json();
 <script src="https://freebsd.my/assets/honeypot-map-embed-v2.js?v=20261129" defer></script>
 ```
 
-See `examples/widget.html` for a full page. The `v=20261129` query pins the published v2 widget. Do not change the widget source to use this example. Regenerate the query when the widget is republished.
+See `examples/widget.html` for a full page. The `v=20261129` query pins the published v2 widget. Do not change the widget source to use this example. Regenerate the query when the widget is republished. The root dashboard reads only `API_BASE` from `config.js`. The embed hardcodes its map endpoint.
 
-SRI needs `Access-Control-Allow-Origin` on cross-origin assets, which the live static files do not currently send. When that header is available, add `integrity` and `crossorigin="anonymous"` using these SHA-384 hashes: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-dftkKPEB+XmewhBYBuP02eIZfGk+/jQenKoMnbMQ0xkFjwyAMV3swIacWaq/XCx4`.
+SRI needs `Access-Control-Allow-Origin` on cross-origin assets, which the live static files did not send at the last check. When that header is available, add `integrity` and `crossorigin="anonymous"` using these SHA-384 hashes: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-dftkKPEB+XmewhBYBuP02eIZfGk+/jQenKoMnbMQ0xkFjwyAMV3swIacWaq/XCx4`.
 
 ## Privacy and terms
 
-- Host IDs are pseudonyms derived from IP related input and may still be personal data.
+- Public API policy treats host IDs as pseudonyms derived from IP related input. They may still be personal data.
 - Do not attempt to reverse host IDs or combine them with external logs to identify a person.
-- The API does not expose full IPs, PTR records, evidence, credentials, usernames, passwords, or session tokens.
+- The API does not expose full IPs, PTR records, evidence, credentials, usernames, passwords, or session tokens. The public validators reject those field names when present in a payload.
 - This is automated observation, not an accusation or legal evidence.
 - Attribution is requested: `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/`.
 - Read the full [privacy notice](https://freebsd.my/privasi/#honeypot-data).
@@ -226,14 +230,14 @@ MYHONEYPOT_LIVE_API_URL=https://freebsd.my/serangan/api.php node --test tests/ap
 MYHONEYPOT_LIVE_WAF_URL=https://freebsd.my/serangan/waf-feed.php node --test tests/waf-feed.test.js
 ```
 
-Internal PHP regression tests are not part of the public runtime and need the source checkout on disk.
+Internal PHP regression tests are not part of the public runtime. They require `FREEBSDMY_ROOT` and a local private checkout. Outside users should skip them.
 
 ```sh
 FREEBSDMY_ROOT=/path/to/freebsd.my php tests/aggregator-regression.php
 FREEBSDMY_ROOT=/path/to/freebsd.my php tests/lures-regression.php
 ```
 
-Set `FREEBSDMY_ROOT` to your local checkout path when running outside the host environment. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
+Set `FREEBSDMY_ROOT` to your local checkout path. The tests exit with an error when it is unset. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
 
 ## Portfolio notes
 
@@ -243,7 +247,7 @@ This project demonstrates:
 - Privacy by design through aggregation and field whitelisting.
 - Zero dependency static frontend work.
 - Safe separation between private security infrastructure and public output.
-- Graceful fallback using a sanitized sample snapshot.
+- Graceful fallback on the root dashboard using a sanitized sample snapshot.
 
 ## Links
 
