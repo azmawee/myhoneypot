@@ -92,6 +92,29 @@ Top level fields from `schema_version: 1`:
 
 `attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
+A reduced `api.php` response looks like this. Live values change.
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-28T17:20:00+00:00",
+  "totals": {"hits": 4962, "unique_sources": 493, "weak_logins": 1906, "panel_access": 162},
+  "top_attack_type": {"name": "Command Injection Attempt", "count": 4835},
+  "recent": [
+    {
+      "ts": "2026-11-28T17:14:00+00:00",
+      "country": "",
+      "lure": "catch-404",
+      "owasp": "A05",
+      "attack_type": "Command Injection Attempt",
+      "severity": "high",
+      "score": 4,
+      "event": "not_found"
+    }
+  ]
+}
+```
+
 ### WAF trend feed
 
 The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. An alert fires when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. `challenge` is suggested only when a critical signal has `count >= 20`.
@@ -115,6 +138,50 @@ The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule
 ```
 
 The full sanitized snapshot is in `data/sample-waf-feed.json`. Validate it with `assets/waf-schema.js`.
+
+### Using the feed with existing WAFs
+
+The feed is a signal source. It does not expose request line data, IP addresses, user agents, credentials, or raw logs. No mainstream WordPress WAF plugin reads `waf-feed.php` directly.
+
+| Consumer | Path | What you can use | Limit |
+| --- | --- | --- | --- |
+| Cloudflare WAF | API | `country`, `uri`, and report-only `tag` signals | Free plan gives 5 custom rules and 1 rate limit rule. Do not use regex on the Free plan. |
+| Wordfence | `Wordfence > Firewall > Blocking` | IP ranges, hostnames, user agents, and referers from your own traffic | It cannot import this feed. Country blocking is Premium. |
+| AIOS | custom `.htaccess` rules | `REQUEST_URI` and `THE_REQUEST` patterns | You paste rules. AIOS does not fetch the feed. |
+| SHIELD-X | custom reputation feed URL | IP, hostname, and user agent block entries | This feed does not publish those entries, so the format does not match. |
+
+Map feed fields before you write a rule:
+
+- `country`: Cloudflare `ip.geoip.country eq "US"`. Do not assume AIOS or Wordfence has country data.
+- `uri`: Cloudflare `http.request.uri.path contains "/wp-content/plugins/"`. AIOS can use `REQUEST_URI`.
+- `tag`: a report label such as `attack_type:Command Injection Attempt`, not an HTTP field. Map it only when your app exposes the same label in a header. Otherwise keep it for reports.
+
+Fetch the current suggestions:
+
+```sh
+curl -sS -H 'Accept: application/json' https://freebsd.my/serangan/waf-feed.php | jq -r '.rules[] | [.id, .action, .match.field, .match.operator, .match.value] | @tsv'
+```
+
+Start with a simple Cloudflare path expression:
+
+```text
+http.request.uri.path contains "/wp-content/plugins/"
+and not http.request.uri.path contains "/wp-login.php"
+and not http.request.uri.path contains "/wp-admin/admin-ajax.php"
+and not http.request.uri.path starts_with "/wp-json/"
+and not http.request.uri.path contains "/wp-cron.php"
+```
+
+Use the Cloudflare Rulesets API to add or remove rules. Store `rule.id`, feed ETag, and `generated_at` in the rule description. Remove rules with IDs in `revoked_rule_ids`.
+
+Safe rollout:
+
+- Poll at most once every 5 minutes. Send `If-None-Match` with the stored ETag.
+- Ignore a response when `generated_at` is more than 15 minutes old. Ignore a rule when its `expires_at` has passed.
+- Log for 24 to 48 hours before you challenge traffic.
+- Use Managed Challenge for `action: challenge`. The feed never emits `block`. Use Block only after manual review shows no false positives.
+- Exclude `wp-login.php`, `wp-admin/admin-ajax.php`, `/wp-json/`, `wp-cron.php`, logged-in users, and your own IP.
+- Snapshot existing rules before you apply changes so you can roll back.
 
 Example fetch:
 
@@ -166,7 +233,7 @@ FREEBSDMY_ROOT=/path/to/freebsd.my php tests/aggregator-regression.php
 FREEBSDMY_ROOT=/path/to/freebsd.my php tests/lures-regression.php
 ```
 
-`tests/aggregator-regression.php` defaults to `/maui6/www/freebsd.my`. Set `FREEBSDMY_ROOT` when running elsewhere. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
+Set `FREEBSDMY_ROOT` to your local checkout path when running outside the host environment. The aggregator test checks label normalization, field whitelisting, and timestamp bucketing. The lure test checks lure whitelisting. These tests do not make this repo connected to a database, config, session key, or log file.
 
 ## Portfolio notes
 
