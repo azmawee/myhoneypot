@@ -115,11 +115,18 @@ A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:2
 }
 ```
 
+Example fetch:
+
+```js
+const res = await fetch('https://freebsd.my/serangan/api.php');
+const data = await res.json();
+```
+
 ### WAF trend feed
 
 The WAF feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. The current generator alerts when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. The public validator does not enforce that alert policy. `challenge` is suggested only when a critical signal has `count >= 20`.
 
-A reduced example looks like this. Use `data/sample-waf-feed.json` for validation.
+A reduced example with one usable rule, including `expires_at`, looks like this. Use `data/sample-waf-feed.json` for validation.
 
 ```json
 {
@@ -188,13 +195,6 @@ Safe rollout:
 - Use Managed Challenge for `action: challenge`. The feed never emits `block`. Use Block only after manual review shows no false positives.
 - Exclude `wp-login.php`, `wp-admin/admin-ajax.php`, `/wp-json/`, `wp-cron.php`, logged-in users, and your own IP.
 - Snapshot existing rules before you apply changes so you can roll back.
-
-Example fetch:
-
-```js
-const res = await fetch('https://freebsd.my/serangan/api.php');
-const data = await res.json();
-```
 
 ## Embed widget
 
