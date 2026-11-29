@@ -32,3 +32,21 @@ test('invalid JSON string cannot become a valid payload', () => {
   assert.throws(() => JSON.parse('{"schema_version":1,'));
   assert.deepEqual(schema.validate('{"schema_version":1,'), ['payload must be an object']);
 });
+
+test('unsupported classification enum is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.classification_basis = 'verified-exploit';
+  assert.ok(schema.validate(payload).includes('classification_basis has an unsupported value'));
+});
+
+test('invalid timestamp format is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.generated_at = '28 Nov 2026 17:20 UTC';
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('invalid timestamp: generated_at')));
+});
+
+test('private field is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.totals.ip = '203.0.113.1';
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('private field exposed: totals.ip')));
+});
