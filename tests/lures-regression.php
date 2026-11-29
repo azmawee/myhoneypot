@@ -39,10 +39,8 @@ foreach ($expected as $key => $path) {
 }
 
 $htaccess = (string) file_get_contents($root . '/.htaccess');
-foreach ($expected as $key => $path) {
-    $pattern = preg_quote(ltrim($path, '/'), '#');
-    $found = preg_match('#' . $pattern . '#i', $htaccess) === 1;
-    hp_assert_true($found, $key . ' rewrite exists');
+foreach (array_keys($expected) as $key) {
+    hp_assert_true(strpos($htaccess, 'bait.php?lure=' . $key) !== false, $key . ' rewrite exists');
 }
 
 $bait = (string) file_get_contents($root . '/bait.php');
