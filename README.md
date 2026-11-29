@@ -1,5 +1,7 @@
 # myhoneypot
 
+[Page serangan](https://freebsd.my/serangan/) · [Data honeypot](https://freebsd.my/serangan/data.php)
+
 Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
 ## Why this exists
