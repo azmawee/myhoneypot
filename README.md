@@ -2,6 +2,8 @@
 
 [Page serangan](https://freebsd.my/serangan/) · [Data honeypot](https://freebsd.my/serangan/data.php)
 
+Live demo: [dashboard](https://freebsd.my/serangan/) · [API](https://freebsd.my/serangan/api.php)
+
 Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
 ## Why this exists
@@ -62,6 +64,10 @@ No build step, package manager, database, or secret is needed.
 Top level fields from `schema_version: 1`:
 
 - `schema_version`
+- `classification_basis`
+- `classification_note`
+- `success_measurement`
+- `impact_measurement`
 - `attribution`
 - `generated_at`
 - `generated_label`
@@ -82,6 +88,8 @@ Top level fields from `schema_version: 1`:
 - `admin_activity`
 - `lures_count`
 - `lures`
+
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
 Example fetch:
 
@@ -107,7 +115,17 @@ See `examples/widget.html` for a full page.
 - The API does not expose full IPs, PTR records, evidence, credentials, usernames, passwords, or session tokens.
 - This is automated observation, not an accusation or legal evidence.
 - Attribution is requested: `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/`.
-- Read the full privacy notice at `https://freebsd.my/privasi/#honeypot-data`.
+- Read the full [privacy notice](https://freebsd.my/privasi/#honeypot-data).
+
+## Testing
+
+```sh
+node --test tests/*.test.js
+php tests/aggregator-regression.php
+php tests/lures-regression.php
+```
+
+The schema test validates the sample snapshot and rejects malformed payloads. The aggregator regression test checks label normalization, field whitelisting, and timestamp bucketing. Point `FREEBSDMY_ROOT` at the source checkout when running the PHP test outside the server.
 
 ## Portfolio notes
 
@@ -121,7 +139,8 @@ This project demonstrates:
 
 ## Links
 
-- Live stats: `https://freebsd.my/serangan/`
-- API docs: `https://freebsd.my/serangan/data.php`
-- Privacy: `https://freebsd.my/privasi/#honeypot-data`
-- Main site: `https://freebsd.my/`
+- Live stats: [https://freebsd.my/serangan/](https://freebsd.my/serangan/)
+- API docs: [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php)
+- Privacy: [https://freebsd.my/privasi/#honeypot-data](https://freebsd.my/privasi/#honeypot-data)
+- Main site: [https://freebsd.my/](https://freebsd.my/)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)

@@ -124,18 +124,31 @@
         });
     }
 
+    function validPayload(data) {
+        var schema = window.MYHONEYPOT_SCHEMA;
+        if (!schema || typeof schema.validate !== 'function') {
+            return Boolean(data) && typeof data === 'object';
+        }
+        return schema.validate(data).length === 0;
+    }
+
     async function load() {
         try {
             var res = await fetch(apiBase, { cache: 'no-store' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             var data = await res.json();
-            if (!data || typeof data !== 'object') throw new Error('Invalid payload');
+            if (!validPayload(data)) throw new Error('Invalid payload');
             render(data, 'API live');
         } catch (error) {
-            var fallback = await fetch(sampleUrl);
-            var sample = await fallback.json();
-            render(sample, 'Sample snapshot');
-            put('source-note', 'API live tidak tersedia, guna sample snapshot. Tiada IP penuh, PTR, evidence, credential, atau token.');
+            try {
+                var fallback = await fetch(sampleUrl);
+                var sample = await fallback.json();
+                if (!validPayload(sample)) throw new Error('Invalid sample');
+                render(sample, 'Sample snapshot');
+                put('source-note', 'API live tidak tersedia, guna sample snapshot. Tiada IP penuh, PTR, evidence, credential, atau token.');
+            } catch (fallbackError) {
+                put('source-note', 'Data tidak sah. Sila cuba lagi kemudian.');
+            }
         }
     }
 
