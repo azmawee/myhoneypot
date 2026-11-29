@@ -160,6 +160,8 @@ Map feed fields before you write a rule:
 - `uri`: Cloudflare `http.request.uri.path contains "/wp-content/plugins/"`. AIOS can use `REQUEST_URI`.
 - `tag`: a report label such as `attack_type:Command Injection Attempt`, not an HTTP field. Map it only when your app exposes the same label in a header. Otherwise keep it for reports.
 
+The path example below is a basic URI rule matched to the honeypot lure signal, not a direct translation of the `attack_type:Command Injection Attempt` tag example above.
+
 Fetch the current suggestions:
 
 ```sh
