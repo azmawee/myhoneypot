@@ -142,6 +142,7 @@
         } catch (error) {
             try {
                 var fallback = await fetch(sampleUrl);
+                if (!fallback.ok) throw new Error('HTTP ' + fallback.status);
                 var sample = await fallback.json();
                 if (!validPayload(sample)) throw new Error('Invalid sample');
                 render(sample, 'Sample snapshot');
