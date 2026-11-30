@@ -21,6 +21,10 @@
     line-height: 1.5;
 }
 
+.hpw.hpw {
+    background: var(--hpw-bg);
+}
+
 .hpw-shell {
     border-top: 1px solid var(--hpw-gold);
     border-bottom: 1px solid var(--hpw-line);
