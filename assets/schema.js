@@ -25,6 +25,7 @@
         'extra_labels',
         'top_owasp',
         'attack_types',
+        'attack_details',
         'top_attack_type',
         'countries',
         'map_countries',
@@ -45,7 +46,8 @@
         'countries',
         'map_countries',
         'map_lines',
-        'attack_types'
+        'attack_types',
+        'attack_details'
     ];
 
     var ARRAY_FIELDS = [
@@ -157,6 +159,18 @@
                 }
             });
         });
+
+        if (Array.isArray(data.admin_activity)) {
+            data.admin_activity.forEach(function (item, index) {
+                if (!isObject(item) || !Object.prototype.hasOwnProperty.call(item, 'hall_rank')) {
+                    return;
+                }
+                var rank = item.hall_rank;
+                if (!isNumber(rank) || rank < 1 || rank > 10 || Math.floor(rank) !== rank) {
+                    errors.push('admin_activity[' + index + '].hall_rank must be 1..10');
+                }
+            });
+        }
 
         return errors;
     }

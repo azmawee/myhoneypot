@@ -80,3 +80,16 @@ test('derived intent counts validate without raw submission fields', () => {
   payload.admin_activity[0].intent_counts = { credential_attempt: 2 };
   assert.deepEqual(schema.validate(payload), []);
 });
+
+test('hall of fame rank validates only as 1..10', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.admin_activity[0].hall_rank = 10;
+  assert.deepEqual(schema.validate(payload), []);
+  payload.admin_activity[0].hall_rank = 11;
+  assert.ok(schema.validate(payload).includes('admin_activity[0].hall_rank must be 1..10'));
+});
+
+test('admin activity stays capped at 30 rows', () => {
+  assert.ok(Array.isArray(sample.admin_activity));
+  assert.ok(sample.admin_activity.length <= 30);
+});

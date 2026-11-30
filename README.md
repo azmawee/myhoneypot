@@ -80,6 +80,7 @@ Top level fields from `schema_version: 1`:
 - `extra_labels`
 - `top_owasp`
 - `attack_types`
+- `attack_details`
 - `top_attack_type`
 - `countries`
 - `map_countries`
@@ -90,7 +91,8 @@ Top level fields from `schema_version: 1`:
 - `lures_count`
 - `lures`
 
-`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `success_measurement` and `impact_measurement` are always `not measured` in this version.
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
+ `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
 A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:20:00+00:00` looks like this. Live values change.
 
@@ -99,14 +101,14 @@ A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:2
   "schema_version": 1,
   "generated_at": "2026-11-28T17:20:00+00:00",
   "totals": {"hits": 4962, "unique_sources": 493, "weak_logins": 1906, "panel_access": 162},
-  "top_attack_type": {"name": "Command Injection Attempt", "count": 4835},
+  "top_attack_type": {"name": "Injection Signal", "count": 4835},
   "recent": [
     {
       "ts": "2026-11-28T17:14:00+00:00",
       "country": "",
       "lure": "catch-404",
       "owasp": "A05",
-      "attack_type": "Command Injection Attempt",
+      "attack_type": "Injection Signal",
       "severity": "high",
       "score": 4,
       "event": "not_found"
@@ -136,10 +138,10 @@ A reduced example with one usable rule, including `expires_at`, looks like this.
   "ttl_seconds": 300,
   "windows": {"short": "6h", "long": "24h"},
   "signals": [
-    {"kind": "attack_type", "value": "Command Injection Attempt", "count": 4835, "recent": 1210, "delta_pct": 0, "critical": 0}
+    {"kind": "attack_type", "value": "Injection Signal", "count": 4835, "recent": 1210, "delta_pct": 0, "critical": 0}
   ],
   "rules": [
-    {"id": "hp-v1-8f2c1a4d9e6b05f3", "action": "monitor", "match": {"field": "tag", "operator": "equals", "value": "attack_type:Command Injection Attempt"}, "confidence": 0.95, "expires_at": "2026-11-28T23:20:00+00:00"}
+    {"id": "hp-v1-8f2c1a4d9e6b05f3", "action": "monitor", "match": {"field": "tag", "operator": "equals", "value": "attack_type:Injection Signal"}, "confidence": 0.95, "expires_at": "2026-11-28T23:20:00+00:00"}
   ],
   "alerts": [],
   "revoked_rule_ids": []
@@ -165,9 +167,9 @@ Map feed fields before you write a rule:
 
 - `country`: Cloudflare `ip.geoip.country eq "US"`. Do not assume AIOS or Wordfence has country data.
 - `uri`: Cloudflare `http.request.uri.path contains "/wp-content/plugins/"`. AIOS can use `REQUEST_URI`.
-- `tag`: a report label such as `attack_type:Command Injection Attempt`, not an HTTP field. Map it only when your app exposes the same label in a header. Otherwise keep it for reports.
+- `tag`: a report label such as `attack_type:Injection Signal`, not an HTTP field. Map it only when your app exposes the same label in a header. Otherwise keep it for reports.
 
-The path example below is a basic URI rule matched to the honeypot lure signal, not a direct translation of the `attack_type:Command Injection Attempt` tag example above.
+The path example below is a basic URI rule matched to the honeypot lure signal, not a direct translation of the `attack_type:Injection Signal` tag example above.
 
 Fetch the current suggestions:
 
@@ -200,13 +202,13 @@ Safe rollout:
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
-<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css?v=20261129">
-<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js?v=20261129" defer></script>
+<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css?v=20261130">
+<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js?v=20261130" data-endpoint="https://freebsd.my/serangan/map.php" defer></script>
 ```
 
-See `examples/widget.html` for a full page. The `v=20261129` query pins the published v2 widget. Do not change the widget source to use this example. Regenerate the query when the widget is republished. The root dashboard reads only `API_BASE` from `config.js`. The embed hardcodes its map endpoint.
+See `examples/widget.html` for a full page. The `v=20261130` query pins the published v2 widget. The widget derives its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. The root dashboard reads only `API_BASE` from `config.js`.
 
-SRI needs `Access-Control-Allow-Origin` on cross-origin assets, which the live static files did not send at the last check. When that header is available, add `integrity` and `crossorigin="anonymous"` using these SHA-384 hashes: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-dftkKPEB+XmewhBYBuP02eIZfGk+/jQenKoMnbMQ0xkFjwyAMV3swIacWaq/XCx4`.
+SRI needs `Access-Control-Allow-Origin` on cross-origin assets. The live static files do not currently send it, so do not add `integrity` or `crossorigin` until that header is verified after deploy. SHA-384 hashes for the current source files: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-hc1/p2yThuVNn3RLIW99Gar65stDd7OlPQnYTX/BtLzHfItI2lhJXdKM0Sr1o/6t`.
 
 ## Privacy and terms
 
@@ -214,7 +216,8 @@ SRI needs `Access-Control-Allow-Origin` on cross-origin assets, which the live s
 - Do not attempt to reverse host IDs or combine them with external logs to identify a person.
 - The API does not expose full IPs, PTR records, evidence, credentials, usernames, passwords, or session tokens. The public validators reject those field names when present in a payload.
 - This is automated observation, not an accusation or legal evidence.
-- Attribution is requested: `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/`.
+- Attribution is mandatory: `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/`.
+- Code is licensed under BSD 2-Clause (`LICENSE`). Sanitized data is licensed under CC BY 4.0 (`LICENSE-DATA`).
 - Read the full [privacy notice](https://freebsd.my/privasi/#honeypot-data).
 
 ## Testing
