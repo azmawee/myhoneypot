@@ -203,7 +203,7 @@ Safe rollout:
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
 <link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css">
-<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js" data-endpoint="https://freebsd.my/serangan/map.php" defer></script>
+<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js" data-endpoint="https://freebsd.my/serangan/map.php" defer data-cfasync="false"></script>
 ```
 
 See `examples/widget.html` for a full page. Keep this URL unchanged. The widget assets send `Cache-Control: no-store`, so future deploys do not require a new query string. The widget derives its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. The root dashboard reads only `API_BASE` from `config.js`.
