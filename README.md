@@ -202,13 +202,13 @@ Safe rollout:
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
-<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css?v=20261130">
-<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js?v=20261130" data-endpoint="https://freebsd.my/serangan/map.php" defer></script>
+<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css">
+<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js" data-endpoint="https://freebsd.my/serangan/map.php" defer></script>
 ```
 
-See `examples/widget.html` for a full page. The `v=20261130` query pins the published v2 widget. The widget derives its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. The root dashboard reads only `API_BASE` from `config.js`.
+See `examples/widget.html` for a full page. Keep this URL unchanged. The widget assets send `Cache-Control: no-store`, so future deploys do not require a new query string. The widget derives its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. The root dashboard reads only `API_BASE` from `config.js`.
 
-SRI needs `Access-Control-Allow-Origin` on cross-origin assets. The live static files do not currently send it, so do not add `integrity` or `crossorigin` until that header is verified after deploy. SHA-384 hashes for the current source files: CSS `sha384-tTnVtqXJy10m+PvFWfIYnPb9P4nNrG+7EfsTFPi+n5ERTVjQ0oEubCdgWCORFVTU`, JS `sha384-hc1/p2yThuVNn3RLIW99Gar65stDd7OlPQnYTX/BtLzHfItI2lhJXdKM0Sr1o/6t`.
+SRI needs `Access-Control-Allow-Origin` on cross-origin assets. The live static files do not currently send it, so do not add `integrity` or `crossorigin` until that header is verified after deploy. SHA-384 hashes for the current source files: CSS `sha384-VKeO8X/qxrJen54j4XlzbLUTlY1Farw23wtbiFYXehcRfkLda0BjCai2rq4RzSOT`, JS `sha384-hc1/p2yThuVNn3RLIW99Gar65stDd7OlPQnYTX/BtLzHfItI2lhJXdKM0Sr1o/6t`.
 
 ## Privacy and terms
 
