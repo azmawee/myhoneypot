@@ -2,7 +2,20 @@
     var roots = document.querySelectorAll('[data-honeypot-map]');
     if (!roots.length || !window.fetch) return;
 
-    var endpoint = 'https://freebsd.my/serangan/map.php';
+    var scriptNode = document.currentScript || (function () {
+        var scripts = document.scripts;
+        return scripts.length ? scripts[scripts.length - 1] : null;
+    }());
+    var endpoint = scriptNode && scriptNode.src ? new URL('/serangan/map.php', scriptNode.src).href : 'https://freebsd.my/serangan/map.php';
+    var endpointOverride = scriptNode ? scriptNode.getAttribute('data-endpoint') : null;
+    if (endpointOverride) {
+        try {
+            var endpointUrl = new URL(endpointOverride, window.location.href);
+            if (endpointUrl.protocol === 'https:' && /\/serangan\/map\.php$/.test(endpointUrl.pathname)) {
+                endpoint = endpointUrl.href;
+            }
+        } catch (_) {}
+    }
     var svgNS = 'http://www.w3.org/2000/svg';
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var mobile = window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
@@ -22,6 +35,11 @@
 
     function asArray(value) {
         return Array.isArray(value) ? value : [];
+    }
+
+    function attackLabel(value) {
+        var text = String(value == null ? '' : value);
+        return /command\s+injection/i.test(text) ? 'Injection Signal' : text;
     }
 
     function project(lat, lon) {
@@ -80,7 +98,7 @@
         widget.tooltip.textContent = '';
         widget.tooltip.appendChild(make('strong', '', country));
         widget.tooltip.appendChild(make('span', '', count + ' hits 24j'));
-        widget.tooltip.appendChild(make('span', '', attack ? attack + ' · ' + relativeTime(last) : 'Tiada event terbaru'));
+        widget.tooltip.appendChild(make('span', '', attack ? attackLabel(attack) + ' · ' + relativeTime(last) : 'Tiada event terbaru'));
         widget.tooltip.hidden = false;
         placeTooltip(widget, x, y);
     }
@@ -294,7 +312,7 @@
 
         sources.forEach(function (source, index) {
             var row = make('div', 'hpw-source-row');
-            var tip = 'OWASP ' + String(source.owasp || '-') + ' · ' + String(source.attack_type || '-') + ' · first ' + relativeTime(source.first_seen);
+            var tip = 'OWASP ' + String(source.owasp || '-') + ' · ' + attackLabel(source.attack_type) + ' · first ' + relativeTime(source.first_seen);
             row.setAttribute('title', tip);
             row.setAttribute('aria-label', tip);
             row.appendChild(make('span', 'hpw-source-index', ('0' + (index + 1)).slice(-2)));
@@ -320,7 +338,7 @@
         }
         recent.forEach(function (event) {
             var country = String(event.country || 'XX').toUpperCase();
-            widget.ticker.appendChild(make('span', '', country + ' · ' + String(event.attack_type || 'Probe') + ' · ' + relativeTime(event.ts)));
+            widget.ticker.appendChild(make('span', '', country + ' · ' + (event.attack_type ? attackLabel(event.attack_type) : 'Probe') + ' · ' + relativeTime(event.ts)));
         });
     }
 
@@ -371,7 +389,7 @@
                 country: country,
                 count: Number(row.count) || 0,
                 last_seen: String(row.last_seen || ''),
-                attack_type: String(row.attack_type || ''),
+                attack_type: attackLabel(row.attack_type),
                 severity: String(row.severity || ''),
                 critical: Number(row.critical) || 0,
                 score: Number(row.score) || 0
@@ -387,7 +405,7 @@
                     country: country,
                     count: Number(countries[country]) || 0,
                     last_seen: String(last.ts || ''),
-                    attack_type: String(last.attack_type || ''),
+                    attack_type: attackLabel(last.attack_type),
                     severity: String(last.severity || ''),
                     critical: 0,
                     score: Number(last.score) || 0
@@ -424,7 +442,7 @@
             dot.setAttribute('data-country', row.country);
             dot.setAttribute('data-count', String(row.count || 0));
             dot.setAttribute('data-last', row.last_seen || '');
-            dot.setAttribute('data-attack', row.attack_type || '');
+            dot.setAttribute('data-attack', attackLabel(row.attack_type));
             dot.setAttribute('tabindex', '0');
             dot.setAttribute('role', 'img');
             dot.setAttribute('aria-label', row.country + ', ' + (row.count || 0) + ' hits, ' + (row.last_seen ? relativeTime(row.last_seen) : 'tiada event terbaru'));
@@ -454,7 +472,7 @@
                     country: country,
                     count: Number(countries[country]) || 1,
                     last_seen: String(last.ts || ''),
-                    attack_type: String(last.attack_type || ''),
+                    attack_type: attackLabel(last.attack_type),
                     severity: String(last.severity || ''),
                     score: Number(last.score) || 0
                 }, true);
@@ -467,7 +485,7 @@
                     country: country,
                     count: Number(countries[country]) || 1,
                     last_seen: String(event.ts || ''),
-                    attack_type: String(event.attack_type || ''),
+                    attack_type: attackLabel(event.attack_type),
                     severity: String(event.severity || ''),
                     score: Number(event.score) || 0
                 }, false);
@@ -499,7 +517,7 @@
                     last.count++;
                     last.score = Math.max(last.score, Number(event.score) || 0);
                     last.critical = last.critical || String(event.severity || '').toLowerCase() === 'critical';
-                    last.attack_type = last.attack_type || String(event.attack_type || '');
+                    last.attack_type = attackLabel(last.attack_type || event.attack_type);
                     last.ts = ts;
                     return;
                 }
