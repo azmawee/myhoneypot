@@ -1,0 +1,103 @@
+# Data contract
+
+Source of truth: [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php). This file mirrors the public contract for `api.php`, `download.php`, and the daily snapshots.
+
+Top level fields from `schema_version` 1 or 2:
+
+- `schema_version`
+- `classification_basis`
+- `classification_note`
+- `success_measurement`
+- `impact_measurement`
+- `attribution`
+- `generated_at`
+- `generated_label`
+- `has_data`
+- `totals`
+- `owasp`
+- `owasp_labels`
+- `extra`
+- `extra_labels`
+- `top_owasp`
+- `attack_types`
+- `attack_details`
+- `top_attack_type`
+- `countries`
+- `map_countries`
+- `map_lines`
+- `top_sources`
+- `recent`
+- `admin_activity`
+- `journeys`
+- `behaviour`
+- `velocity`
+- `funnel`
+- `trend`
+- `lure_health`
+- `repeat_offenders`
+- `attck`
+- `attck_version`
+- `lures_count`
+- `lures`
+
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
+
+`journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
+
+`classification_basis` states the detector basis (for example `vector-aware-regex`) and `classification_note` repeats that counts are requests matching rules, not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version. `attribution` is the mandatory attribution string, `has_data` flags whether the aggregate has data, `generated_label` is a readable timestamp, and `lures_count` is the configured lure total.
+
+Timestamps exposed for sources and journeys are rounded: `first_seen` and `last_seen` to the day, `admin_activity[].ts` to the hour. `recent` events keep minute-level timestamps because the map and ticker need them.
+
+### MITRE ATT&CK mapping
+
+`attck` maps observed behaviour to technique ids. Each row carries `basis`:
+
+- `observed`: counted from a rule hit on a single event.
+- `likely`: counted from a host level behaviour pattern.
+
+| Technique | Name | Basis | Evidence |
+| --- | --- | --- | --- |
+| T1595 | Active Scanning | observed | Scanner user agent rule |
+| T1595.002 | Vulnerability Scanning | likely | Opportunistic Scanner or Exploit Automation host label |
+| T1190 | Exploit Public-Facing Application | observed | CVE lure path hit or CVE payload rule (CVE-2023-1389) |
+| T1110.001 | Password Guessing | observed | Failed login events on the fake login |
+| T1078.001 | Default Accounts | observed | Accepted weak credentials on the decoy |
+| T1059.004 | Unix Shell | observed | Strong shell execution attempt or shell intent |
+| T1105 | Ingress Tool Transfer | observed | wget or curl fetch rule |
+| T1505.003 | Web Shell | observed | Webshell upload or plugin upload intent |
+
+The mapping is evidence counting only. It is not a score, not a severity rating, and not proof that exploitation succeeded. `attck_version` increases when the mapping changes.
+
+A reduced `api.php` response from the sample snapshot looks like this. Live values change.
+
+```json
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-01T09:00:00+00:00",
+  "totals": {"hits": 12269, "unique_sources": 895, "weak_logins": 3558, "panel_access": 530},
+  "top_attack_type": {"name": "Config / Secret Probe", "count": 2513},
+  "attck_version": 4,
+  "attck": [
+    {"id": "T1190", "name": "Exploit Public-Facing Application", "basis": "observed", "basis_note": "CVE lure path hit or payload rule", "hits": 13, "sources": 7}
+  ],
+  "recent": [
+    {
+      "ts": "2026-12-01T08:55:00+00:00",
+      "country": "",
+      "lure": "catch-404",
+      "owasp": "A02",
+      "attack_type": "Config / Secret Probe",
+      "severity": "medium",
+      "score": 4,
+      "event": "not_found"
+    }
+  ]
+}
+```
+
+Example fetch:
+
+```js
+const res = await fetch('https://freebsd.my/serangan/api.php');
+const data = await res.json();
+```

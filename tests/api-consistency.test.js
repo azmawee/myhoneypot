@@ -6,10 +6,10 @@ const path = require('node:path');
 const schema = require('../assets/schema.js');
 const root = path.join(__dirname, '..');
 const sample = JSON.parse(fs.readFileSync(path.join(root, 'data', 'sample-api.json'), 'utf8'));
-const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const contract = fs.readFileSync(path.join(root, 'docs', 'data-contract.md'), 'utf8');
 
-function readmeFields() {
-  const section = readme.split('Top level fields from `schema_version` 1 or 2:')[1].trim().split('\n\n')[0];
+function contractFields() {
+  const section = contract.split('Top level fields from `schema_version` 1 or 2:')[1].trim().split('\n\n')[0];
   return Array.from(section.matchAll(/^- `([^`]+)`$/gm), (match) => match[1]);
 }
 
@@ -18,9 +18,9 @@ test('sample snapshot is API consistent', () => {
   assert.equal(sample.schema_version, 2);
 });
 
-test('README data contract matches schema REQUIRED', () => {
-  const fromReadme = readmeFields();
-  const missing = schema.REQUIRED.filter((key) => !fromReadme.includes(key));
+test('data contract matches schema REQUIRED', () => {
+  const fromContract = contractFields();
+  const missing = schema.REQUIRED.filter((key) => !fromContract.includes(key));
   assert.deepEqual(missing, []);
 });
 
