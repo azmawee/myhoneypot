@@ -110,11 +110,14 @@
                 if (WINDOWS.indexOf(signal.window) === -1) {
                     errors.push(trail + '.window has an unsupported value');
                 }
-                ['count', 'recent', 'delta_pct', 'critical', 'score'].forEach(function (key) {
+                ['count', 'recent', 'critical', 'score'].forEach(function (key) {
                     if (!isNumber(signal[key]) || signal[key] < 0) {
                         errors.push(trail + '.' + key + ' must be a non-negative number');
                     }
                 });
+                if (signal.delta_pct !== null && !isNumber(signal.delta_pct)) {
+                    errors.push(trail + '.delta_pct must be null or a number');
+                }
                 if (!isNumber(signal.share) || signal.share < 0 || signal.share > 1) {
                     errors.push(trail + '.share must be between 0 and 1');
                 }
@@ -195,8 +198,8 @@
                 if (!isNumber(alert.count) || alert.count < 0) {
                     errors.push(trail + '.count must be a non-negative number');
                 }
-                if (!isNumber(alert.delta_pct) || alert.delta_pct < 0) {
-                    errors.push(trail + '.delta_pct must be a non-negative number');
+                if (alert.delta_pct !== null && !isNumber(alert.delta_pct)) {
+                    errors.push(trail + '.delta_pct must be null or a number');
                 }
             });
         }

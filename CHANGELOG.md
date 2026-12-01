@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 01/12/2026
+
+- Move the data contract, WAF feed, embed, and privacy sections into `docs/`.
+- Document MITRE ATT&CK tiers, CVE evidence, timestamp rounding, and host ID HMAC.
+- WAF `delta_pct` is now `null` for signal kinds without a short window.
+- Add `serangan/embed.php` version pinning and Subresource Integrity docs.
+- Add `tools/capture-samples.sh` to refresh sanitized samples.
+
 ## [0.4.0] - 01/12/2026
 
 - Map observed behaviour to MITRE ATT&CK techniques with `attck` and `attck_version`.
