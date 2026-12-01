@@ -2,11 +2,15 @@
 
 Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/serangan/waf-feed.php). Validate with `assets/waf-schema.js` and `data/sample-waf-feed.json`.
 
-The feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list. The current generator alerts when `count >= 10` and the 6 hour delta is `>= 50%`, or when `critical >= 1`. The public validator does not enforce that alert policy. `challenge` is suggested only when a critical signal has `count >= 20`.
+The feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list.
 
-Signal kinds are `attack_type`, `owasp`, `path`, and `country`. Only `attack_type` signals carry a comparable 6 hour delta in `delta_pct`. For the other kinds the feed emits `delta_pct: null` because there is no matching short window. Treat `null` as unknown, not as zero.
+Every signal declares its `basis`. `basis: "window"` means the numbers come from fixed 6 hour and 24 hour windows: `count` is 24 hours, `recent` is 6 hours, and `delta_pct` compares `recent` against one quarter of `count`. `basis: "cumulative"` means the count is all-time and cannot be used for a trend: `recent` and `delta_pct` are `null`. Treat `null` as unknown, not as zero.
 
-A reduced example with one usable rule, including `expires_at`, looks like this. Use `data/sample-waf-feed.json` for validation.
+Signal kinds are `attack_type`, `owasp`, `path`, and `country`. Only `attack_type` signals are windowed and can raise alerts. `owasp`, `path`, and `country` are cumulative context. `attack_type` signals also carry `top_countries`, the top three countries in the 24 hour window, so a type dominated by your own country is visible before you challenge it. `top_countries` is an empty array when no country is known.
+
+The generator alerts only on `attack_type` when `count >= 10` and `delta_pct >= 50`, and it returns `delta_pct: null` instead of a percentage when the 24 hour count is below 8. `challenge` is suggested only when a critical signal has `count >= 20`. A type whose top country is `MY` with at least half the traffic is downgraded to `monitor`, because that is likely own or community traffic. `path` rules are cumulative and carry `expires_at: null`; they are static pattern suggestions, not trends.
+
+A reduced example with one windowed rule and one cumulative rule looks like this. Use `data/sample-waf-feed.json` for validation.
 
 ```json
 {
@@ -16,11 +20,12 @@ A reduced example with one usable rule, including `expires_at`, looks like this.
   "ttl_seconds": 300,
   "windows": {"short": "6h", "long": "24h"},
   "signals": [
-    {"kind": "attack_type", "value": "WordPress Probe", "count": 143, "recent": 63, "delta_pct": 76, "critical": 0},
-    {"kind": "country", "value": "NL", "count": 596, "recent": 0, "delta_pct": null, "critical": 0}
+    {"kind": "attack_type", "value": "WordPress Probe", "count": 143, "recent": 63, "delta_pct": 76, "critical": 0, "window": "24h", "basis": "window", "top_countries": {"NL": 40, "US": 21, "DE": 18}},
+    {"kind": "country", "value": "NL", "count": 596, "recent": null, "delta_pct": null, "critical": 0, "window": "all", "basis": "cumulative", "top_countries": {}}
   ],
   "rules": [
-    {"id": "hp-v1-8f2c1a4d9e6b05f3", "action": "monitor", "match": {"field": "tag", "operator": "equals", "value": "attack_type:WordPress Probe"}, "confidence": 0.95, "expires_at": "2026-12-01T15:00:00+00:00"}
+    {"id": "hp-v1-8f2c1a4d9e6b05f3", "action": "monitor", "match": {"field": "tag", "operator": "equals", "value": "attack_type:WordPress Probe"}, "confidence": 0.95, "basis": "window", "expires_at": "2026-12-01T15:00:00+00:00"},
+    {"id": "hp-v1-2b7d0c5e9a1f6438", "action": "challenge", "match": {"field": "uri", "operator": "contains", "value": "/wp-content/plugins/"}, "confidence": 0.9, "basis": "cumulative", "expires_at": null}
   ],
   "alerts": [],
   "revoked_rule_ids": []
@@ -67,7 +72,7 @@ Use the Cloudflare Rulesets API to add or remove rules. Store `rule.id`, the ETa
 Safe rollout:
 
 - Poll at most once every 5 minutes. When an ETag is present, send `If-None-Match` with the stored value.
-- Ignore a response when `generated_at` is more than 15 minutes old. Treat a rule without `expires_at` as unusable.
+- Ignore a response when `generated_at` is more than 15 minutes old. Treat a `basis: "window"` rule without `expires_at` as unusable; `basis: "cumulative"` rules have `expires_at: null` by design and need manual review before use.
 - Log for 24 to 48 hours before you challenge traffic.
 - Use Managed Challenge for `action: challenge`. The feed never emits `block`. Use Block only after manual review shows no false positives.
 - Exclude `wp-login.php`, `wp-admin/admin-ajax.php`, `/wp-json/`, `wp-cron.php`, logged-in users, and your own IP.

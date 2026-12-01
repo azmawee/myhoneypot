@@ -26,6 +26,7 @@
     var PRIVATE_FIELDS = ['ip', 'cf_ip', 'ip_salt', 'secret', 'password', 'password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'session_id', 'session_key', 'token', 'tokens', 'user_agent', 'referer', 'body', 'body_preview', 'post', 'ptr', 'audit', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
     var KINDS = ['attack_type', 'owasp', 'path', 'country'];
     var WINDOWS = ['6h', '24h', 'all'];
+    var BASES = ['window', 'cumulative'];
     var ACTIONS = ['monitor', 'challenge'];
     var SEVERITIES = ['medium', 'high'];
     var MATCH_FIELDS = ['uri', 'country', 'tag'];
@@ -110,11 +111,35 @@
                 if (WINDOWS.indexOf(signal.window) === -1) {
                     errors.push(trail + '.window has an unsupported value');
                 }
-                ['count', 'recent', 'critical'].forEach(function (key) {
+                if (BASES.indexOf(signal.basis) === -1) {
+                    errors.push(trail + '.basis has an unsupported value');
+                }
+                ['count', 'critical'].forEach(function (key) {
                     if (!isNumber(signal[key]) || signal[key] < 0) {
                         errors.push(trail + '.' + key + ' must be a non-negative number');
                     }
                 });
+                if (signal.basis === 'cumulative') {
+                    if (signal.recent !== null) {
+                        errors.push(trail + '.recent must be null when basis is cumulative');
+                    }
+                } else if (!isNumber(signal.recent) || signal.recent < 0) {
+                    errors.push(trail + '.recent must be a non-negative number');
+                }
+                if (has(signal, 'top_countries')) {
+                    if (!isObject(signal.top_countries) && !(Array.isArray(signal.top_countries) && signal.top_countries.length === 0)) {
+                        errors.push(trail + '.top_countries must be an object or an empty array');
+                    } else if (isObject(signal.top_countries)) {
+                        Object.keys(signal.top_countries).forEach(function (code) {
+                            if (!/^[A-Z]{2}$/.test(code)) {
+                                errors.push(trail + '.top_countries has an invalid country code');
+                            }
+                            if (!isNumber(signal.top_countries[code]) || signal.top_countries[code] < 0) {
+                                errors.push(trail + '.top_countries.' + code + ' must be a non-negative number');
+                            }
+                        });
+                    }
+                }
                 if (signal.delta_pct !== null && !isNumber(signal.delta_pct)) {
                     errors.push(trail + '.delta_pct must be null or a number');
                 }
@@ -146,6 +171,15 @@
                 }
                 if (ACTIONS.indexOf(rule.action) === -1) {
                     errors.push(trail + '.action has an unsupported value');
+                }
+                if (BASES.indexOf(rule.basis) === -1) {
+                    errors.push(trail + '.basis has an unsupported value');
+                }
+                if (rule.basis === 'cumulative' && rule.expires_at !== null) {
+                    errors.push(trail + '.expires_at must be null when basis is cumulative');
+                }
+                if (rule.basis === 'window' && (typeof rule.expires_at !== 'string' || rule.expires_at === '')) {
+                    errors.push(trail + '.expires_at must be a timestamp when basis is window');
                 }
                 if (!isObject(rule.match)) {
                     errors.push(trail + '.match must be an object');
@@ -200,6 +234,9 @@
                 }
                 if (alert.delta_pct !== null && !isNumber(alert.delta_pct)) {
                     errors.push(trail + '.delta_pct must be null or a number');
+                }
+                if (alert.basis !== undefined && BASES.indexOf(alert.basis) === -1) {
+                    errors.push(trail + '.basis has an unsupported value');
                 }
             });
         }

@@ -54,6 +54,39 @@ test('WAF feed challenge needs critical and count', () => {
   assert.ok(errors.some((error) => error === 'rules[0].challenge requires count >= 20'));
 });
 
+test('cumulative signals cannot carry a recent count or delta', () => {
+  const bad = clone(sample);
+  bad.signals[0].basis = 'cumulative';
+  bad.signals[0].recent = 0;
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error === 'signals[0].recent must be null when basis is cumulative'));
+});
+
+test('windowed signals cannot drop the recent count', () => {
+  const bad = clone(sample);
+  bad.signals[0].basis = 'window';
+  bad.signals[0].recent = null;
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error === 'signals[0].recent must be a non-negative number'));
+});
+
+test('cumulative rules must not expire', () => {
+  const bad = clone(sample);
+  bad.rules[0].basis = 'cumulative';
+  bad.rules[0].expires_at = '2026-12-01T15:00:00+00:00';
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error === 'rules[0].expires_at must be null when basis is cumulative'));
+});
+
+test('top_countries only accepts country codes with counts', () => {
+  const bad = clone(sample);
+  bad.signals[0].top_countries = { my: 3, MY: 4 };
+  const errors = schema.validate(bad);
+  assert.ok(errors.some((error) => error === 'signals[0].top_countries has an invalid country code'));
+  bad.signals[0].top_countries = { MY: 'many' };
+  assert.ok(schema.validate(bad).some((error) => error === 'signals[0].top_countries.MY must be a non-negative number'));
+});
+
 test('live WAF feed validates when explicitly requested', async (context) => {
   const url = process.env.MYHONEYPOT_LIVE_WAF_URL;
   if (!url) {
