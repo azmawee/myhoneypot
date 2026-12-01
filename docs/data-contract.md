@@ -20,6 +20,7 @@ Top level fields from `schema_version` 1 or 2:
 - `extra_labels`
 - `top_owasp`
 - `attack_types`
+- `attack_windows`
 - `attack_details`
 - `top_attack_type`
 - `countries`
@@ -42,7 +43,7 @@ Top level fields from `schema_version` 1 or 2:
 - `lures_count`
 - `lures`
 
-`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_windows` gives the same labels over fixed windows: the `6h` and `24h` keys each hold `count`, `critical`, `last_seen`, and the top five `countries` per attack type. Use `attack_windows` for any trend or rate claim; `attack_types`, `owasp`, `countries`, and `map_lines` are cumulative all-time and must be labelled that way. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
 
 `journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. The `legacy` bucket is retained for compatibility and now only holds old rows without a raw request; new data is classified as `attack`, `signal`, `benign`, or `normal`, and search engine bots are marked `benign`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
 

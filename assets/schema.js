@@ -47,6 +47,7 @@
         'map_countries',
         'map_lines',
         'attack_types',
+        'attack_windows',
         'attack_details',
         'behaviour',
         'velocity'
