@@ -5,6 +5,7 @@
 - Map observed behaviour to MITRE ATT&CK techniques with `attck` and `attck_version`.
 - Split each technique into `observed` (rule hit per event) or `likely` (behaviour pattern) basis.
 - Validate optional `attck` rows and `attck_version`.
+- Document the 15 dashboard views, MITRE tiers, and session replay in the README.
 
 ## [0.3.0] - 01/12/2026
 
