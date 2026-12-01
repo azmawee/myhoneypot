@@ -37,6 +37,8 @@ Top level fields from `schema_version` 1 or 2:
 - `repeat_offenders`
 - `attck`
 - `attck_version`
+- `lure_active`
+- `lure_total`
 - `lures_count`
 - `lures`
 
@@ -44,7 +46,9 @@ Top level fields from `schema_version` 1 or 2:
 
 `journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
 
-`classification_basis` states the detector basis (for example `vector-aware-regex`) and `classification_note` repeats that counts are requests matching rules, not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version. `attribution` is the mandatory attribution string, `has_data` flags whether the aggregate has data, `generated_label` is a readable timestamp, and `lures_count` is the configured lure total.
+`classification_basis` states the detector basis (for example `vector-aware-regex`) and `classification_note` repeats that counts are requests matching rules, not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version. `attribution` is the mandatory attribution string, `has_data` flags whether the aggregate has data, `generated_label` is a readable timestamp, `lures_count` is the configured lure total, and `lure_active` counts lures with a hit in the last 24 hours.
+
+`totals.weak_logins` counts login success and matched weak credential events across all classification buckets, including legacy. `totals.weak_logins_attack` counts only the `attack` bucket. Use the attack value when comparing against `attack_types`. Public payloads do not expose a score field.
 
 Timestamps exposed for sources and journeys are rounded: `first_seen` and `last_seen` to the day, `admin_activity[].ts` to the hour. `recent` events keep minute-level timestamps because the map and ticker need them.
 
@@ -59,14 +63,15 @@ Timestamps exposed for sources and journeys are rounded: `first_seen` and `last_
 | --- | --- | --- | --- |
 | T1595 | Active Scanning | observed | Scanner user agent rule |
 | T1595.002 | Vulnerability Scanning | likely | Opportunistic Scanner or Exploit Automation host label |
-| T1190 | Exploit Public-Facing Application | observed | CVE lure path hit or CVE payload rule (CVE-2023-1389) |
-| T1110.001 | Password Guessing | observed | Failed login events on the fake login |
-| T1078.001 | Default Accounts | observed | Accepted weak credentials on the decoy |
+| T1190 | Exploit Public-Facing Application | observed, `variant: payload` | CVE payload rule matched (CVE-2023-1389), not proof of success |
+| T1190 | Exploit Public-Facing Application | likely, `variant: path` | CVE lure path touched without a matching payload |
+| T1110.001 | Password Guessing | observed | Failed login event or XML-RPC login attempt |
+| T1078.001 | Default Accounts | observed | Accepted weak credentials on the decoy (attack bucket) |
 | T1059.004 | Unix Shell | observed | Strong shell execution attempt or shell intent |
 | T1105 | Ingress Tool Transfer | observed | wget or curl fetch rule |
 | T1505.003 | Web Shell | observed | Webshell upload or plugin upload intent |
 
-The mapping is evidence counting only. It is not a score, not a severity rating, and not proof that exploitation succeeded. `attck_version` increases when the mapping changes.
+The mapping is evidence counting only. It is not a score, not a severity rating, and not proof that exploitation succeeded. `attck_version` increases when the mapping changes. T1190 can appear twice, split by `variant` (`payload` or `path`).
 
 A reduced `api.php` response from the sample snapshot looks like this. Live values change.
 

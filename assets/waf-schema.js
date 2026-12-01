@@ -110,7 +110,7 @@
                 if (WINDOWS.indexOf(signal.window) === -1) {
                     errors.push(trail + '.window has an unsupported value');
                 }
-                ['count', 'recent', 'critical', 'score'].forEach(function (key) {
+                ['count', 'recent', 'critical'].forEach(function (key) {
                     if (!isNumber(signal[key]) || signal[key] < 0) {
                         errors.push(trail + '.' + key + ' must be a non-negative number');
                     }
