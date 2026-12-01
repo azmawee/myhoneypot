@@ -47,14 +47,21 @@
         'map_countries',
         'map_lines',
         'attack_types',
-        'attack_details'
+        'attack_details',
+        'behaviour',
+        'velocity'
     ];
 
     var ARRAY_FIELDS = [
         'top_sources',
         'recent',
         'admin_activity',
-        'lures'
+        'lures',
+        'journeys',
+        'repeat_offenders',
+        'trend',
+        'lure_health',
+        'funnel'
     ];
 
     function isObject(value) {
@@ -68,7 +75,7 @@
     var TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/;
     var TIMESTAMP_KEYS = ['generated_at', 'ts', 'first_seen', 'last_seen'];
     var ALLOWED_VALUES = {
-        classification_basis: ['regex-signal'],
+        classification_basis: ['regex-signal', 'vector-aware-regex'],
         success_measurement: ['not measured'],
         impact_measurement: ['not measured']
     };
@@ -77,14 +84,15 @@
     function walk(value, callback, trail) {
         if (Array.isArray(value)) {
             value.forEach(function (item, index) {
-                walk(item, callback, trail.concat(String(index)));
+                walk(item, callback, trail + '[' + index + ']');
             });
             return;
         }
         if (value !== null && typeof value === 'object') {
             Object.keys(value).forEach(function (key) {
-                callback(key, value[key], trail.concat(key));
-                walk(value[key], callback, trail.concat(key));
+                var path = trail === '' ? key : trail + '.' + key;
+                callback(key, value[key], path);
+                walk(value[key], callback, path);
             });
         }
     }
@@ -101,8 +109,8 @@
             }
         });
 
-        if (data.schema_version !== 1) {
-            errors.push('schema_version must be 1');
+        if (data.schema_version !== 1 && data.schema_version !== 2) {
+            errors.push('schema_version must be 1 or 2');
         }
 
         OBJECT_FIELDS.forEach(function (key) {
@@ -142,12 +150,12 @@
 
         walk(data, function (key, value, trail) {
             if (PRIVATE_FIELDS.indexOf(key.toLowerCase()) !== -1) {
-                errors.push('private field exposed: ' + trail.join('.'));
+                errors.push('private field exposed: ' + trail);
             }
             if (TIMESTAMP_KEYS.indexOf(key) !== -1 && typeof value === 'string' && value !== '' && !TIMESTAMP_RE.test(value)) {
-                errors.push('invalid timestamp: ' + trail.join('.'));
+                errors.push('invalid timestamp: ' + trail);
             }
-        }, []);
+        }, '');
 
         ARRAY_FIELDS.forEach(function (key) {
             if (!Array.isArray(data[key])) {
@@ -170,6 +178,95 @@
                     errors.push('admin_activity[' + index + '].hall_rank must be 1..10');
                 }
             });
+        }
+
+        if (Array.isArray(data.journeys)) {
+            data.journeys.forEach(function (item, index) {
+                if (!isObject(item)) {
+                    return;
+                }
+                if (typeof item.host_id !== 'string' || item.host_id.trim() === '') {
+                    errors.push('journeys[' + index + '].host_id must be a non-empty string');
+                }
+                if (!isNumber(item.hits)) {
+                    errors.push('journeys[' + index + '].hits must be a number');
+                }
+                if (!isNumber(item.step_count)) {
+                    errors.push('journeys[' + index + '].step_count must be a number');
+                }
+                if (!Array.isArray(item.steps)) {
+                    errors.push('journeys[' + index + '].steps must be an array');
+                    return;
+                }
+                if (item.steps.length > 10) {
+                    errors.push('journeys[' + index + '].steps exceeds 10');
+                }
+                item.steps.forEach(function (step, stepIndex) {
+                    if (typeof step !== 'string' || step === '') {
+                        errors.push('journeys[' + index + '].steps[' + stepIndex + '] must be a non-empty string');
+                    }
+                });
+            });
+        }
+
+        if (isObject(data.behaviour)) {
+            if (!isNumber(data.behaviour.hosts)) {
+                errors.push('behaviour.hosts must be a number');
+            }
+            if (!Array.isArray(data.behaviour.labels)) {
+                errors.push('behaviour.labels must be an array');
+            } else {
+                data.behaviour.labels.forEach(function (item, index) {
+                    if (!isObject(item) || typeof item.name !== 'string' || !isNumber(item.hosts) || !isNumber(item.hits)) {
+                        errors.push('behaviour.labels[' + index + '] must have name, hosts, hits');
+                    }
+                });
+            }
+        }
+
+        if (Array.isArray(data.repeat_offenders)) {
+            data.repeat_offenders.forEach(function (item, index) {
+                if (!isObject(item) || typeof item.host_id !== 'string' || !isNumber(item.sessions) || !isNumber(item.hits)) {
+                    errors.push('repeat_offenders[' + index + '] must have host_id, sessions, hits');
+                }
+            });
+        }
+
+        if (Array.isArray(data.trend)) {
+            data.trend.forEach(function (item, index) {
+                if (!isObject(item) || typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || !isNumber(item.hits)) {
+                    errors.push('trend[' + index + '] must have date and hits');
+                }
+            });
+        }
+
+        if (Array.isArray(data.lure_health)) {
+            data.lure_health.forEach(function (item, index) {
+                if (!isObject(item) || typeof item.key !== 'string') {
+                    errors.push('lure_health[' + index + '] must have key');
+                    return;
+                }
+                if (item.status !== 'aktif' && item.status !== 'senyap') {
+                    errors.push('lure_health[' + index + '].status must be aktif or senyap');
+                }
+            });
+        }
+
+        if (Array.isArray(data.funnel)) {
+            data.funnel.forEach(function (item, index) {
+                if (!isObject(item) || typeof item.name !== 'string' || !isNumber(item.sources) || !isNumber(item.pct)) {
+                    errors.push('funnel[' + index + '] must have name, sources, pct');
+                }
+            });
+        }
+
+        if (isObject(data.velocity)) {
+            if (!isNumber(data.velocity.hosts) || !isNumber(data.velocity.consistent_pct)) {
+                errors.push('velocity must have hosts and consistent_pct');
+            }
+            if (data.velocity.consistent_pct < 0 || data.velocity.consistent_pct > 100) {
+                errors.push('velocity.consistent_pct must be 0..100');
+            }
         }
 
         return errors;

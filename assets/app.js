@@ -122,6 +122,38 @@
         rows('lures-list', data.lures, function (item) {
             return [item.path, item.label, num(item.hits), item.top_attack, item.group];
         });
+
+        rows('journey-list', data.journeys, function (item) {
+            var steps = Array.isArray(item.steps) ? item.steps.join(' > ') : '';
+            return [item.host_id, item.country, steps, item.pattern];
+        });
+
+        var patterns = {};
+        var labels = data.behaviour && Array.isArray(data.behaviour.labels) ? data.behaviour.labels : [];
+        labels.forEach(function (item) {
+            patterns[item.name] = item.hosts;
+        });
+        bars('behaviour-list', patterns, 10);
+
+        rows('repeat-list', data.repeat_offenders, function (item) {
+            return [item.host_id, item.country, num(item.sessions), num(item.hits), item.last_seen];
+        });
+
+        var trend = {};
+        (Array.isArray(data.trend) ? data.trend : []).forEach(function (item) {
+            trend[item.date] = item.hits;
+        });
+        bars('trend-list', trend, 30);
+
+        var funnel = {};
+        (Array.isArray(data.funnel) ? data.funnel : []).forEach(function (item) {
+            funnel[item.name] = item.sources;
+        });
+        bars('funnel-list', funnel, 10);
+
+        rows('health-list', data.lure_health, function (item) {
+            return [item.key, item.status, num(item.hits), item.silent_days === null ? '-' : item.silent_days + ' hari'];
+        });
     }
 
     function validPayload(data) {

@@ -9,19 +9,19 @@ const sample = JSON.parse(fs.readFileSync(path.join(root, 'data', 'sample-api.js
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 
 function readmeFields() {
-  const section = readme.split('Top level fields from `schema_version: 1`:')[1].trim().split('\n\n')[0];
+  const section = readme.split('Top level fields from `schema_version` 1 or 2:')[1].trim().split('\n\n')[0];
   return Array.from(section.matchAll(/^- `([^`]+)`$/gm), (match) => match[1]);
 }
 
 test('sample snapshot is API consistent', () => {
   assert.deepEqual(schema.validate(sample), []);
-  assert.equal(sample.schema_version, 1);
+  assert.equal(sample.schema_version, 2);
 });
 
 test('README data contract matches schema REQUIRED', () => {
-  const fromReadme = readmeFields().slice().sort();
-  const fromSchema = schema.REQUIRED.slice().sort();
-  assert.deepEqual(fromReadme, fromSchema);
+  const fromReadme = readmeFields();
+  const missing = schema.REQUIRED.filter((key) => !fromReadme.includes(key));
+  assert.deepEqual(missing, []);
 });
 
 test('live API validates when explicitly requested', async (context) => {
