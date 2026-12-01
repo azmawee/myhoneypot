@@ -26,6 +26,12 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 - Not connected to any database, config, `.htpasswd`, session key, or log file.
 - Not a source of raw IP addresses, PTR records, evidence, credentials, usernames, passwords, or tokens.
 
+## What the dashboard shows
+
+The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise.
+
+Session replay groups a host ID's recent events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. It shows up to 500 recent events and 10 sessions per host. Only the pseudonymous host ID, relative time, event name, lure, attack type, severity, and disposition are exposed. IP addresses, user agents, paths, and payloads are not.
+
 ## Architecture
 
 ```text
@@ -106,6 +112,26 @@ Top level fields from `schema_version` 1 or 2:
 
 `success_measurement` and `impact_measurement` are always `not measured` in this version.
 
+### MITRE ATT&CK mapping
+
+`attck` maps observed behaviour to technique ids. Each row carries `basis`:
+
+- `observed`: counted from a rule hit on a single event.
+- `likely`: counted from a host level behaviour pattern.
+
+| Technique | Name | Basis | Evidence |
+| --- | --- | --- | --- |
+| T1595 | Active Scanning | observed | Scanner user agent rule |
+| T1595.002 | Vulnerability Scanning | likely | Opportunistic Scanner or Exploit Automation host label |
+| T1190 | Exploit Public-Facing Application | observed | Known CVE payload rule (CVE-2023-1389) |
+| T1110.001 | Password Guessing | observed | Failed login events on the fake login |
+| T1078.001 | Default Accounts | observed | Accepted weak credentials on the decoy |
+| T1059.004 | Unix Shell | observed | Strong shell execution attempt or shell intent |
+| T1105 | Ingress Tool Transfer | observed | wget or curl fetch rule |
+| T1505.003 | Web Shell | observed | Webshell upload or plugin upload intent |
+
+The mapping is evidence counting only. It is not a score, not a severity rating, and not proof that exploitation succeeded.
+
 A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:20:00+00:00` looks like this. Live values change.
 
 ```json
@@ -114,6 +140,10 @@ A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:2
   "generated_at": "2026-11-28T17:20:00+00:00",
   "totals": {"hits": 4962, "unique_sources": 493, "weak_logins": 1906, "panel_access": 162},
   "top_attack_type": {"name": "Injection Signal", "count": 4835},
+  "attck_version": 3,
+  "attck": [
+    {"id": "T1595", "name": "Active Scanning", "basis": "observed", "basis_note": "Scanner user agent rule", "hits": 22, "sources": 20}
+  ],
   "recent": [
     {
       "ts": "2026-11-28T17:14:00+00:00",
