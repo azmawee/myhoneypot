@@ -8,7 +8,7 @@ Every signal declares its `basis`. `basis: "window"` means the numbers come from
 
 Signal kinds are `attack_type`, `owasp`, `path`, and `country`. Only `attack_type` signals are windowed and can raise alerts. `owasp`, `path`, and `country` are cumulative context. `attack_type` signals also carry `top_countries`, the top three countries in the 24 hour window, so a type dominated by your own country is visible before you challenge it. `top_countries` is an empty array when no country is known.
 
-The generator alerts only on `attack_type` when `count >= 10` and `delta_pct >= 50`, and it returns `delta_pct: null` instead of a percentage when the 24 hour count is below 8. `challenge` is suggested only when a critical signal has `count >= 20`. A type whose top country is `MY` with at least half the traffic is downgraded to `monitor`, because that is likely own or community traffic. `path` rules are cumulative and carry `expires_at: null`; they are static pattern suggestions, not trends.
+The generator alerts only on `attack_type` when `count >= 10` and `delta_pct >= 50`, and it returns `delta_pct: null` instead of a percentage when the 24 hour count is below 8. `challenge` is suggested only when a critical signal has `count >= 20`. A type whose top country is `MY` with at least half the traffic is downgraded to `monitor` and gets `likely_self: true`; the same types do not raise trend alerts, because that is likely own or community traffic. `path` rules are cumulative and carry `expires_at: null`; they are static pattern suggestions, not trends.
 
 A reduced example with one windowed rule and one cumulative rule looks like this. Use `data/sample-waf-feed.json` for validation.
 
