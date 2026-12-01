@@ -49,6 +49,8 @@
         'attack_types',
         'attack_windows',
         'attack_details',
+        'country_coverage',
+        'owasp_coverage',
         'behaviour',
         'velocity'
     ];
