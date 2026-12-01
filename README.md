@@ -96,11 +96,13 @@ Top level fields from `schema_version` 1 or 2:
 - `trend`
 - `lure_health`
 - `repeat_offenders`
+- `attck_version`
+- `attck`
 - `lures_count`
 - `lures`
 
 `attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
- `journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
+ `journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. `attck` maps observed behaviour to MITRE ATT&CK technique ids with `basis` set to `observed` (rule hit per event) or `likely` (behaviour pattern), plus `hits` and `sources` counts. Mapping is not a score and not proof of compromise. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
 
 `success_measurement` and `impact_measurement` are always `not measured` in this version.
 

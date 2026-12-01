@@ -61,7 +61,8 @@
         'repeat_offenders',
         'trend',
         'lure_health',
-        'funnel'
+        'funnel',
+        'attck'
     ];
 
     function isObject(value) {
@@ -127,6 +128,10 @@
 
         if (Object.prototype.hasOwnProperty.call(data, 'lures_count') && !isNumber(data.lures_count)) {
             errors.push('lures_count must be a number');
+        }
+
+        if (Object.prototype.hasOwnProperty.call(data, 'attck_version') && !isNumber(data.attck_version)) {
+            errors.push('attck_version must be a number');
         }
 
         if (isObject(data.totals) && !isNumber(data.totals.hits)) {
@@ -267,6 +272,24 @@
             if (data.velocity.consistent_pct < 0 || data.velocity.consistent_pct > 100) {
                 errors.push('velocity.consistent_pct must be 0..100');
             }
+        }
+
+        if (Array.isArray(data.attck)) {
+            data.attck.forEach(function (item, index) {
+                if (!isObject(item) || typeof item.id !== 'string' || !/^T\d{4}(\.\d{3})?$/.test(item.id)) {
+                    errors.push('attck[' + index + '].id must be an ATT&CK technique id');
+                    return;
+                }
+                if (item.basis !== 'observed' && item.basis !== 'likely') {
+                    errors.push('attck[' + index + '].basis must be observed or likely');
+                }
+                if (!isNumber(item.hits) || !isNumber(item.sources)) {
+                    errors.push('attck[' + index + '].hits and sources must be numbers');
+                }
+                if (typeof item.name !== 'string' || typeof item.basis_note !== 'string') {
+                    errors.push('attck[' + index + '].name and basis_note must be strings');
+                }
+            });
         }
 
         return errors;

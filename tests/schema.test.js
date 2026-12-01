@@ -156,3 +156,15 @@ test('velocity percentage stays within 0..100', () => {
   payload.velocity.consistent_pct = 140;
   assert.ok(schema.validate(payload).includes('velocity.consistent_pct must be 0..100'));
 });
+
+test('attck rows require technique id, basis, hits and sources', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.attck_version = 1;
+  payload.attck = [{ id: 'T1595', name: 'Active Scanning', basis: 'observed', basis_note: 'Rule Scanner / Bot', hits: 21, sources: 9 }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.attck[0].basis = 'guess';
+  assert.ok(schema.validate(payload).includes('attck[0].basis must be observed or likely'));
+  payload.attck[0].basis = 'likely';
+  payload.attck[0].id = '1595';
+  assert.ok(schema.validate(payload).includes('attck[0].id must be an ATT&CK technique id'));
+});
