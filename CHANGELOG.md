@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1] - 01/12/2026
+
+- Fix lure active counting to use all lures with a strict 24 hour window.
+- Split credential signals: `T1078.001` uses the attack bucket, `T1110.001` adds XML-RPC login attempts.
+- Split `T1190` into `payload` (observed) and `path` (likely) variants.
+- Remove `score` from public payloads, dashboard columns, and WAF signals.
+- Document legacy coverage and that unique sources are host IDs, not actors.
+
 ## [0.5.0] - 01/12/2026
 
 - Move the data contract, WAF feed, embed, and privacy sections into `docs/`.

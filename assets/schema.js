@@ -289,6 +289,9 @@
                 if (typeof item.name !== 'string' || typeof item.basis_note !== 'string') {
                     errors.push('attck[' + index + '].name and basis_note must be strings');
                 }
+                if (Object.prototype.hasOwnProperty.call(item, 'variant') && item.variant !== 'payload' && item.variant !== 'path') {
+                    errors.push('attck[' + index + '].variant must be payload or path');
+                }
             });
         }
 
