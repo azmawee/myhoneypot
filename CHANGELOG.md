@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.2] - 01/12/2026
+
+- Retire the `legacy` bucket for new data: search engine bots become `benign`, unmatched old rows become `normal`.
+- Add `bin/audit-catch404.php` to check catch-all attack rows against raw request paths.
+- Reclassify now re-runs every row that has a raw request before falling back.
+
 ## [0.5.1] - 01/12/2026
 
 - Fix lure active counting to use all lures with a strict 24 hour window.
