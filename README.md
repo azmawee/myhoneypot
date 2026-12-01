@@ -30,7 +30,7 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 
 The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise.
 
-Session replay groups a host ID's recent events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. It shows up to 200 recent events and 10 sessions per host.
+Session replay groups a host ID's events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. The default `Aktiviti` mode list only sessions with admin actions (login, panel view, or submission intents) and drops probe noise; `Probe` keeps attack-only sessions. It shows up to 500 events and 10 sessions per host, plus 40 sessions per mode in the picker.
 
 ## Architecture
 
