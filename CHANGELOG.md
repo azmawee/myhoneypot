@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 01/12/2026
+
+- Map observed behaviour to MITRE ATT&CK techniques with `attck` and `attck_version`.
+- Split each technique into `observed` (rule hit per event) or `likely` (behaviour pattern) basis.
+- Validate optional `attck` rows and `attck_version`.
+
 ## [0.3.0] - 01/12/2026
 
 - Show daily trend, attack funnel, and lure health.
