@@ -93,3 +93,66 @@ test('admin activity stays capped at 30 rows', () => {
   assert.ok(Array.isArray(sample.admin_activity));
   assert.ok(sample.admin_activity.length <= 30);
 });
+
+test('schema version 2 payload validates', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.schema_version = 2;
+  assert.deepEqual(schema.validate(payload), []);
+});
+
+test('journeys validate and cap steps at 10', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.journeys = [{ host_id: 'h_example', country: 'MY', hits: 5, step_count: 2, steps: ['dot-env', 'wp-login'], pattern: 'Opportunistic Scanner' }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.journeys[0].steps = Array.from({ length: 11 }, (_, index) => 'step-' + index);
+  payload.journeys[0].step_count = 11;
+  assert.ok(schema.validate(payload).includes('journeys[0].steps exceeds 10'));
+});
+
+test('behaviour labels require name, hosts, hits', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.behaviour = { hosts: 2, labels: [{ name: 'Automated Recon', hosts: 1, hits: 4 }], features: {} };
+  assert.deepEqual(schema.validate(payload), []);
+  payload.behaviour.labels = [{ name: 'Automated Recon', hosts: 'two' }];
+  assert.ok(schema.validate(payload).includes('behaviour.labels[0] must have name, hosts, hits'));
+});
+
+test('repeat offenders require counts', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.repeat_offenders = [{ host_id: 'h_example', country: 'MY', sessions: 3, hits: 9 }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.repeat_offenders[0].sessions = null;
+  assert.ok(schema.validate(payload).includes('repeat_offenders[0] must have host_id, sessions, hits'));
+});
+
+test('trend rows require ISO date and hits', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.trend = [{ date: '2026-11-30', hits: 120, critical: 3, top_types: ['Config / Secret Probe'] }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.trend[0].date = '30/11/2026';
+  assert.ok(schema.validate(payload).includes('trend[0] must have date and hits'));
+});
+
+test('lure health status is limited to aktif or senyap', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.lure_health = [{ key: 'wp-login', status: 'aktif', hits: 4, silent_days: 0 }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.lure_health[0].status = 'mati';
+  assert.ok(schema.validate(payload).includes('lure_health[0].status must be aktif or senyap'));
+});
+
+test('funnel stages require name, sources, pct', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.funnel = [{ name: 'Probe WordPress', sources: 20, pct: 50 }];
+  assert.deepEqual(schema.validate(payload), []);
+  payload.funnel[0].pct = 'half';
+  assert.ok(schema.validate(payload).includes('funnel[0] must have name, sources, pct'));
+});
+
+test('velocity percentage stays within 0..100', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.velocity = { hosts: 10, consistent_pct: 42, median_interval_s: 15, buckets: {} };
+  assert.deepEqual(schema.validate(payload), []);
+  payload.velocity.consistent_pct = 140;
+  assert.ok(schema.validate(payload).includes('velocity.consistent_pct must be 0..100'));
+});

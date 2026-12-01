@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0] - 01/12/2026
+
+- Show daily trend, attack funnel, and lure health.
+- Validate optional `trend`, `funnel`, `lure_health`, and `velocity` fields.
+- Chart labels fit by measured width and no longer truncate at a fixed character count.
+
+## [0.2.0] - 01/12/2026
+
+- Show source journeys, rule-based behaviour patterns, and repeat offenders.
+- Validate optional `journeys`, `behaviour`, and `repeat_offenders` fields.
+- Accept `schema_version` 1 and 2.
+
 ## [0.1.1] - 29/11/2026
 
 - Add generic Malware Artifact lure group with five upload decoys.

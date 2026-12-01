@@ -1,4 +1,4 @@
-(function (root, factory) {
+﻿(function (root, factory) {
     var api = factory();
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
@@ -48,14 +48,15 @@
     function walk(value, callback, trail) {
         if (Array.isArray(value)) {
             value.forEach(function (item, index) {
-                walk(item, callback, trail.concat(String(index)));
+                walk(item, callback, trail + '[' + index + ']');
             });
             return;
         }
         if (isObject(value)) {
             Object.keys(value).forEach(function (key) {
-                callback(key, value[key], trail.concat(key));
-                walk(value[key], callback, trail.concat(key));
+                var path = trail === '' ? key : trail + '.' + key;
+                callback(key, value[key], path);
+                walk(value[key], callback, path);
             });
         }
     }
@@ -210,12 +211,12 @@
 
         walk(data, function (key, value, trail) {
             if (PRIVATE_FIELDS.indexOf(key.toLowerCase()) !== -1) {
-                errors.push('private field exposed: ' + trail.join('.'));
+                errors.push('private field exposed: ' + trail);
             }
             if (TIMESTAMP_KEYS.indexOf(key) !== -1 && typeof value === 'string' && value !== '' && !TIMESTAMP_RE.test(value)) {
-                errors.push('invalid timestamp: ' + trail.join('.'));
+                errors.push('invalid timestamp: ' + trail);
             }
-        }, []);
+        }, '');
 
         return errors;
     }

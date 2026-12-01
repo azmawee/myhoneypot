@@ -46,6 +46,7 @@ These endpoints are hosted outside this repo. The live server advertises GET, no
 | `https://freebsd.my/serangan/download.php?format=json` | JSON download | Full snapshot attachment |
 | `https://freebsd.my/serangan/download.php?format=csv` | CSV download | Active lure table |
 | `https://freebsd.my/serangan/download.php?format=txt` | Text download | Readable report |
+| `https://freebsd.my/serangan/download.php?format=json&day=YYYY-MM-DD` | Daily archive | Sanitized snapshot kept for 30 days |
 | `https://freebsd.my/serangan/data.php` | HTML docs | Canonical API documentation |
 
 ## Quickstart
@@ -62,7 +63,7 @@ No build step, package manager, database, or secret is needed.
 
 ## Data contract
 
-Top level fields from `schema_version: 1`:
+Top level fields from `schema_version` 1 or 2:
 
 - `schema_version`
 - `classification_basis`
@@ -88,11 +89,20 @@ Top level fields from `schema_version: 1`:
 - `top_sources`
 - `recent`
 - `admin_activity`
+- `journeys`
+- `behaviour`
+- `velocity`
+- `funnel`
+- `trend`
+- `lure_health`
+- `repeat_offenders`
 - `lures_count`
 - `lures`
 
 `attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
- `success_measurement` and `impact_measurement` are always `not measured` in this version.
+ `journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. `behaviour` groups hosts by rule-based pattern with the counts used as evidence. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
+
+`success_measurement` and `impact_measurement` are always `not measured` in this version.
 
 A reduced `api.php` response from the sample snapshot generated `2026-11-28T17:20:00+00:00` looks like this. Live values change.
 
