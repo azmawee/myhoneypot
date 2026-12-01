@@ -46,6 +46,7 @@ test('WAF feed rejects submission lure aliases', () => {
 
 test('WAF feed challenge needs critical and count', () => {
   const bad = clone(sample);
+  bad.rules[0].action = 'challenge';
   bad.rules[0].critical = 0;
   bad.rules[0].count = 19;
   const errors = schema.validate(bad);
