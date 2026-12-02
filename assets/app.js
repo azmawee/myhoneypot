@@ -112,7 +112,7 @@
         bars('country-list', data.countries, 8);
 
         rows('sources-list', data.top_sources, function (item) {
-            return [item.host_id, item.country, num(item.hits), num(item.score), item.last_seen];
+            return [item.host_id, item.country, num(item.hits), num(item.critical), item.last_seen];
         });
 
         rows('recent-list', data.recent, function (item) {

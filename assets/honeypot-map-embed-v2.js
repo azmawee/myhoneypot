@@ -166,7 +166,7 @@
         var sourcesScroll = make('div', 'hpw-sources-scroll');
         var sourcesTable = make('div', 'hpw-source-table');
         var sourcesHeadRow = make('div', 'hpw-source-head');
-        ['#', 'Sumber (ID daripada IP)', 'Negara', 'Hit', 'Skor', 'Terakhir'].forEach(function (label) {
+        ['#', 'Sumber (ID daripada IP)', 'Negara', 'Hit', 'Critical', 'Terakhir'].forEach(function (label) {
             sourcesHeadRow.appendChild(make('span', '', label));
         });
         var sourcesBody = make('div', 'hpw-source-body');
@@ -323,7 +323,7 @@
             row.appendChild(host);
             row.appendChild(make('span', '', String(source.country || '-')));
             row.appendChild(make('span', '', Number(source.hits) || 0));
-            row.appendChild(make('span', '', Number(source.score) || 0));
+            row.appendChild(make('span', '', Number(source.critical) || 0));
             row.appendChild(make('span', '', relativeTime(source.last_seen)));
             widget.sourcesBody.appendChild(row);
         });
