@@ -23,7 +23,29 @@
     ];
 
     var ARRAY_FIELDS = ['signals', 'rules', 'alerts', 'revoked_rule_ids'];
-    var PRIVATE_FIELDS = ['ip', 'cf_ip', 'ip_salt', 'secret', 'password', 'password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'session_id', 'session_key', 'token', 'tokens', 'user_agent', 'referer', 'body', 'body_preview', 'post', 'ptr', 'audit', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie'];
+    var PRIVATE_FIELDS = ['ip', 'cf_ip', 'ip_salt', 'secret', 'password', 'password_raw', 'pass1', 'pass2', 'db_password', 'submission_id', 'session_id', 'session_key', 'token', 'tokens', 'user_agent', 'referer', 'body', 'body_preview', 'post', 'ptr', 'audit', 'evidence', 'credential', 'credentials', 'username', 'usernames', 'authorization', 'email', 'cookie', 'payload', 'payload_preview', 'client_ip', 'remote_addr', 'x_forwarded_for', 'xff', 'api_key', 'apikey', 'private_key', 'secret_key', 'raw_path', 'raw_uri', 'request_uri', 'request_body'];
+    var PRIVATE_NORMALIZED = {};
+    PRIVATE_FIELDS.forEach(function (field) {
+        PRIVATE_NORMALIZED[field.replace(/[^a-z0-9]/g, '')] = true;
+    });
+
+    var OPTIONAL_TOP = ['revoked_truncated', 'granularity', 'data_age_seconds', 'stale', 'cache', 'country_coverage'];
+    var TOP_LEVEL = {};
+    REQUIRED.concat(OPTIONAL_TOP).forEach(function (key) {
+        TOP_LEVEL[key] = true;
+    });
+
+    var SIGNAL_KEYS = ['basis', 'count', 'critical', 'delta_pct', 'kind', 'label', 'recent', 'recent_1h', 'recent_basis', 'share', 'top_countries', 'value', 'window'];
+    var RULE_KEYS = ['action', 'attack_type', 'basis', 'confidence', 'count', 'critical', 'expires_at', 'id', 'kind', 'likely_self', 'match', 'owasp', 'reason'];
+    var MATCH_KEYS = ['field', 'operator', 'value'];
+    var ALERT_KEYS = ['basis', 'count', 'delta_pct', 'id', 'message', 'severity', 'signal', 'value'];
+    var WINDOWS_KEYS = ['short', 'long', 'burst'];
+    var COVERAGE_KEYS = ['with_country', 'without_country'];
+
+    var MAX_DEPTH = 10;
+    var MAX_NODES = 50000;
+    var MAX_KEY_LENGTH = 80;
+    var FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
     var KINDS = ['attack_type', 'owasp', 'path', 'country'];
     var WINDOWS = ['6h', '24h', 'all'];
     var BASES = ['window', 'cumulative'];
@@ -46,20 +68,56 @@
         return Object.prototype.hasOwnProperty.call(obj, key);
     }
 
-    function walk(value, callback, trail) {
+    function walk(value, callback, trail, depth, state) {
+        if (depth > MAX_DEPTH) {
+            if (!state.tooDeep) {
+                state.tooDeep = trail;
+            }
+            return;
+        }
         if (Array.isArray(value)) {
+            state.nodes += value.length;
+            if (state.nodes > MAX_NODES) {
+                state.tooMany = true;
+                return;
+            }
             value.forEach(function (item, index) {
-                walk(item, callback, trail + '[' + index + ']');
+                walk(item, callback, trail + '[' + index + ']', depth + 1, state);
             });
             return;
         }
         if (isObject(value)) {
             Object.keys(value).forEach(function (key) {
+                state.nodes += 1;
+                if (state.nodes > MAX_NODES) {
+                    state.tooMany = true;
+                    return;
+                }
                 var path = trail === '' ? key : trail + '.' + key;
                 callback(key, value[key], path);
-                walk(value[key], callback, path);
+                walk(value[key], callback, path, depth + 1, state);
             });
         }
+    }
+
+    function checkKeys(obj, allowed, trail, errors) {
+        if (!isObject(obj)) {
+            return;
+        }
+        Object.keys(obj).forEach(function (key) {
+            if (allowed.indexOf(key) === -1) {
+                errors.push('unknown field: ' + trail + '.' + key);
+            }
+        });
+    }
+
+    function checkItems(list, allowed, trail, errors) {
+        if (!Array.isArray(list)) {
+            return;
+        }
+        list.forEach(function (item, index) {
+            checkKeys(item, allowed, trail + '[' + index + ']', errors);
+        });
     }
 
     function validate(data) {
@@ -73,6 +131,55 @@
                 errors.push('missing field: ' + key);
             }
         });
+
+        Object.keys(data).forEach(function (key) {
+            if (!Object.prototype.hasOwnProperty.call(TOP_LEVEL, key)) {
+                errors.push('unknown field: ' + key);
+            }
+        });
+
+        checkKeys(data.windows, WINDOWS_KEYS, 'windows', errors);
+        checkKeys(data.country_coverage, COVERAGE_KEYS, 'country_coverage', errors);
+        checkItems(data.signals, SIGNAL_KEYS, 'signals', errors);
+        checkItems(data.rules, RULE_KEYS, 'rules', errors);
+        checkItems(data.alerts, ALERT_KEYS, 'alerts', errors);
+
+        if (Array.isArray(data.rules)) {
+            data.rules.forEach(function (rule, index) {
+                if (isObject(rule)) {
+                    checkKeys(rule.match, MATCH_KEYS, 'rules[' + index + '].match', errors);
+                    if (has(rule, 'likely_self') && typeof rule.likely_self !== 'boolean') {
+                        errors.push('rules[' + index + '].likely_self must be a boolean');
+                    }
+                }
+            });
+        }
+        if (has(data, 'revoked_truncated') && typeof data.revoked_truncated !== 'boolean') {
+            errors.push('revoked_truncated must be a boolean');
+        }
+        if (has(data, 'stale') && typeof data.stale !== 'boolean') {
+            errors.push('stale must be a boolean');
+        }
+        if (has(data, 'granularity') && (typeof data.granularity !== 'string' || data.granularity === '')) {
+            errors.push('granularity must be a non-empty string');
+        }
+        if (has(data, 'data_age_seconds') && data.data_age_seconds !== null && (!isNumber(data.data_age_seconds) || data.data_age_seconds < 0)) {
+            errors.push('data_age_seconds must be null or a non-negative number');
+        }
+        if (Array.isArray(data.signals)) {
+            data.signals.forEach(function (signal, index) {
+                if (!isObject(signal)) {
+                    return;
+                }
+                var trail = 'signals[' + index + ']';
+                if (has(signal, 'recent_basis') && BASES.indexOf(signal.recent_basis) === -1) {
+                    errors.push(trail + '.recent_basis has an unsupported value');
+                }
+                if (has(signal, 'recent_1h') && signal.recent_1h !== null && (!isNumber(signal.recent_1h) || signal.recent_1h < 0)) {
+                    errors.push(trail + '.recent_1h must be null or a non-negative number');
+                }
+            });
+        }
 
         if (data.schema_version !== 1) {
             errors.push('schema_version must be 1');
@@ -249,14 +356,32 @@
             });
         }
 
+        var walkState = { nodes: 0, tooDeep: '', tooMany: false };
         walk(data, function (key, value, trail) {
-            if (PRIVATE_FIELDS.indexOf(key.toLowerCase()) !== -1) {
+            var lower = key.toLowerCase();
+            var normalized = lower.replace(/[^a-z0-9]/g, '');
+            if (PRIVATE_FIELDS.indexOf(lower) !== -1 || PRIVATE_NORMALIZED[normalized]) {
                 errors.push('private field exposed: ' + trail);
+            }
+            if (FORBIDDEN_KEYS.indexOf(lower) !== -1) {
+                errors.push('forbidden key: ' + trail);
+            }
+            if (key.length > MAX_KEY_LENGTH) {
+                errors.push('key too long: ' + trail);
+            }
+            if (/[\x00-\x1F\x7F]/.test(key)) {
+                errors.push('invalid key: ' + trail);
             }
             if (TIMESTAMP_KEYS.indexOf(key) !== -1 && typeof value === 'string' && value !== '' && !TIMESTAMP_RE.test(value)) {
                 errors.push('invalid timestamp: ' + trail);
             }
-        }, '');
+        }, '', 0, walkState);
+        if (walkState.tooDeep !== '') {
+            errors.push('payload nesting too deep: ' + walkState.tooDeep);
+        }
+        if (walkState.tooMany) {
+            errors.push('payload too large');
+        }
 
         return errors;
     }

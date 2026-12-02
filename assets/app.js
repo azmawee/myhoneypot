@@ -159,7 +159,7 @@
     function validPayload(data) {
         var schema = window.MYHONEYPOT_SCHEMA;
         if (!schema || typeof schema.validate !== 'function') {
-            return Boolean(data) && typeof data === 'object';
+            return false;
         }
         return schema.validate(data).length === 0;
     }
