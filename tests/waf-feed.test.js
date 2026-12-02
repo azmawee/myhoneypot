@@ -87,6 +87,30 @@ test('top_countries only accepts country codes with counts', () => {
   assert.ok(schema.validate(bad).some((error) => error === 'signals[0].top_countries.MY must be a non-negative number'));
 });
 
+test('WAF feed rejects unknown top level field', () => {
+  const bad = clone(sample);
+  bad.raw_path = '/secret';
+  assert.ok(schema.validate(bad).includes('unknown field: raw_path'));
+});
+
+test('WAF feed rejects unknown signal field', () => {
+  const bad = clone(sample);
+  bad.signals[0].surprise = true;
+  assert.ok(schema.validate(bad).some((error) => error.startsWith('unknown field: signals[0].surprise')));
+});
+
+test('WAF feed likely_self must be boolean', () => {
+  const bad = clone(sample);
+  bad.rules[0].likely_self = 'yes';
+  assert.ok(schema.validate(bad).includes('rules[0].likely_self must be a boolean'));
+});
+
+test('WAF feed revoked_truncated must be boolean', () => {
+  const bad = clone(sample);
+  bad.revoked_truncated = 'no';
+  assert.ok(schema.validate(bad).includes('revoked_truncated must be a boolean'));
+});
+
 test('live WAF feed validates when explicitly requested', async (context) => {
   const url = process.env.MYHONEYPOT_LIVE_WAF_URL;
   if (!url) {

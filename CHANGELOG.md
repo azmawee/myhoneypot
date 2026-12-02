@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.3] - 03/12/2026
+
+- Schema enforces strict allowlists for the top level and for known nested objects and array items.
+- Reject unknown fields, prototype keys, overlong keys and control characters in keys.
+- Cap payload nesting at 10 levels and total nodes at 50000.
+- Cross-field invariants cover ledger buckets, attack type sums, lures count, critical vs hits and journey steps.
+- Privacy check normalizes separators and camelCase aliases such as `user-agent`, `userAgent` and `clientIp`.
+- WAF schema gets top-level and item allowlists, boolean checks for `likely_self`, `revoked_truncated` and `stale`, plus nesting limits.
+- Dashboard refuses to render when the schema is unavailable instead of falling open.
+- Add adversarial tests for unknown fields, prototype pollution, deep nesting, oversized payloads, privacy aliases and invariants.
+
 ## [0.5.2] - 01/12/2026
 
 - Retire the `legacy` bucket for new data: search engine bots become `benign`, unmatched old rows become `normal`.

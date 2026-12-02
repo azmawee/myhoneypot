@@ -168,3 +168,112 @@ test('attck rows require technique id, basis, hits and sources', () => {
   payload.attck[0].id = '1595';
   assert.ok(schema.validate(payload).includes('attck[0].id must be an ATT&CK technique id'));
 });
+
+test('unknown top level field is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.raw_path = '/secret';
+  assert.ok(schema.validate(payload).includes('unknown field: raw_path'));
+});
+
+test('prototype pollution keys are rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.totals.constructor = 'x';
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('forbidden key: totals.constructor')));
+});
+
+test('deep nesting is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  let node = payload.totals;
+  for (let index = 0; index < 12; index += 1) {
+    node.deep = {};
+    node = node.deep;
+  }
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('payload nesting too deep:')));
+});
+
+test('oversized payload is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.totals.padding = new Array(50001).fill(0);
+  assert.ok(schema.validate(payload).includes('payload too large'));
+});
+
+test('unknown nested field is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.totals.surprise_metric = 1;
+  assert.ok(schema.validate(payload).includes('unknown field: totals.surprise_metric'));
+});
+
+test('unknown field in array item is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  if (!Array.isArray(payload.top_sources) || payload.top_sources.length === 0) {
+    payload.top_sources = [{
+      host_id: 'h_example',
+      country: 'MY',
+      hits: 1,
+      critical: 0,
+      first_seen: payload.generated_at,
+      last_seen: payload.generated_at,
+      owasp: 'A01',
+      attack_type: 'Scanner / Bot'
+    }];
+  }
+  payload.top_sources[0].surprise = true;
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('unknown field: top_sources[0].surprise')));
+});
+
+test('has_data must match totals.hits', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.has_data = !payload.has_data;
+  assert.ok(schema.validate(payload).includes('has_data must match totals.hits'));
+});
+
+test('classification ledger must match totals', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.classification_ledger.attack += 1;
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('classification_ledger.attack must equal totals.attack_hits')));
+});
+
+test('lures_count must match lures length', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.lures_count += 1;
+  assert.ok(schema.validate(payload).includes('lures_count must equal lures length'));
+});
+
+test('attack_sources cannot exceed unique_sources', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.totals.attack_sources = payload.totals.unique_sources + 1;
+  assert.ok(schema.validate(payload).includes('attack_sources cannot exceed unique_sources'));
+});
+
+test('lure critical cannot exceed hits', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.lures[0].critical = payload.lures[0].hits + 1;
+  assert.ok(schema.validate(payload).some((error) => error === 'lures[0].critical cannot exceed hits'));
+});
+
+test('journey step_count must match steps length', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  payload.journeys = [{ host_id: 'h_example', country: 'MY', hits: 2, step_count: 3, steps: ['a', 'b'], pattern: 'Scanner' }];
+  assert.ok(schema.validate(payload).includes('journeys[0].step_count must equal steps length'));
+});
+
+test('privacy aliases with separators are rejected', () => {
+  const fields = ['user-agent', 'userAgent', 'client_ip', 'clientIp', 'api-key'];
+  for (const field of fields) {
+    const payload = JSON.parse(JSON.stringify(sample));
+    payload.totals[field] = 'private';
+    assert.ok(
+      schema.validate(payload).some((error) => error.startsWith('private field exposed: totals.' + field)),
+      field
+    );
+  }
+});
+
+test('nested private field in array item is rejected', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  if (!Array.isArray(payload.top_sources) || payload.top_sources.length === 0) {
+    payload.top_sources = [{ host_id: 'h_example', country: 'MY', hits: 1 }];
+  }
+  payload.top_sources[0].client_ip = '203.0.113.1';
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('private field exposed: top_sources[0].client_ip')));
+});
