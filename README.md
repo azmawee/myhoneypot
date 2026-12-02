@@ -1,8 +1,8 @@
-# myhoneypot
+﻿# myhoneypot
 
-[Page serangan](https://freebsd.my/serangan/) · [Data honeypot](https://freebsd.my/serangan/data.php)
+[Page serangan](https://freebsd.my/serangan/) Â· [Data honeypot](https://freebsd.my/serangan/data.php)
 
-Live demo: [dashboard](https://freebsd.my/serangan/) · [API](https://freebsd.my/serangan/api.php)
+Live demo: [dashboard](https://freebsd.my/serangan/) Â· [API](https://freebsd.my/serangan/api.php)
 
 Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
@@ -42,7 +42,7 @@ The source of truth is the live API on `freebsd.my`. This repo only consumes it.
 
 ## Live endpoints
 
-These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` for API, map, and WAF feed, and `no-store` for downloads. No rate limit is published, so poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format.
+These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` with `ETag` for API, map, and analytics, and `no-store` for the WAF feed and downloads. The documented per-IP limit is 120/min for API, map, and WAF feed, 30/min for analytics, 20/min for replay, and 5 per 10 minutes for downloads; excess requests get `429` with `Retry-After`. Poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format.
 
 | Endpoint | Output | Use |
 | --- | --- | --- |
@@ -55,6 +55,8 @@ These endpoints are hosted outside this repo. The live server advertises GET, no
 | `https://freebsd.my/serangan/download.php?format=txt` | Text download | Readable report |
 | `https://freebsd.my/serangan/download.php?format=json&day=YYYY-MM-DD` | Daily archive | Sanitized snapshot kept for 30 days |
 | `https://freebsd.my/serangan/data.php` | HTML docs | Canonical API documentation |
+
+Per-IP limits: `api.php`, `map.php`, and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit returns `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
 
 ## Quickstart
 
