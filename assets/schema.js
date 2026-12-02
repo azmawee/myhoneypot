@@ -90,7 +90,7 @@
     var BEHAVIOUR_FEATURE_KEYS = ['consistent_pct', 'interval_hosts', 'median_interval_s'];
     var VELOCITY_KEYS = ['hosts', 'consistent_pct', 'median_interval_s', 'buckets'];
     var VELOCITY_BUCKETS = ['0-5s', '6-10s', '11-60s', '61-600s', '>600s'];
-    var MAP_ENTRY_KEYS = ['attack_type', 'count', 'critical', 'event', 'last_seen', 'score', 'severity'];
+    var MAP_ENTRY_KEYS = ['attack_type', 'count', 'critical', 'event', 'last_seen', 'severity'];
     var ATTACK_WINDOW_KEYS = ['count', 'critical', 'last_seen', 'countries'];
     var ATTACK_DETAIL_KEYS = ['classes', 'confidence', 'rules', 'subtypes', 'vectors'];
     var ATTACK_DETAIL_ROW_KEYS = ['critical', 'hits', 'value'];

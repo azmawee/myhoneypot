@@ -277,3 +277,11 @@ test('nested private field in array item is rejected', () => {
   payload.top_sources[0].client_ip = '203.0.113.1';
   assert.ok(schema.validate(payload).some((error) => error.startsWith('private field exposed: top_sources[0].client_ip')));
 });
+
+test('internal score is no longer allowed in map rows', () => {
+  const payload = JSON.parse(JSON.stringify(sample));
+  const country = Object.keys(payload.map_countries || {})[0];
+  assert.ok(country, 'sample map_countries must not be empty');
+  payload.map_countries[country].score = 9;
+  assert.ok(schema.validate(payload).some((error) => error.startsWith('unknown field: map_countries.' + country + '.score')));
+});
