@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.4] - 03/12/2026
+
+- Remove the internal `score` key from the map row allowlist; public map data now carries `count`, `critical`, `severity` and derived weights only.
+- Refresh `data/sample-api.json` and `data/sample-waf-feed.json` from live output.
+- Add a regression test that rejects `score` inside map rows.
+
 ## [0.5.3] - 03/12/2026
 
 - Schema enforces strict allowlists for the top level and for known nested objects and array items.
