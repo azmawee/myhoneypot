@@ -57,6 +57,7 @@
         'country_coverage',
         'owasp_coverage',
         'behaviour',
+        'ai_agents',
         'velocity',
         'journeys',
         'repeat_offenders',
@@ -87,7 +88,7 @@
     var OWASP_COVERAGE_KEYS = ['with_owasp', 'without_owasp'];
     var TOP_ATTACK_KEYS = ['count', 'name'];
     var TOP_OWASP_KEYS = ['code', 'count', 'label'];
-    var BEHAVIOUR_KEYS = ['hosts', 'labels', 'features'];
+    var BEHAVIOUR_KEYS = ['hosts', 'labels', 'features', 'ai_named_hosts', 'ai_behavior_hosts'];
     var BEHAVIOUR_FEATURE_KEYS = ['consistent_pct', 'interval_hosts', 'median_interval_s'];
     var VELOCITY_KEYS = ['hosts', 'consistent_pct', 'median_interval_s', 'buckets'];
     var VELOCITY_BUCKETS = ['0-5s', '6-10s', '11-60s', '61-600s', '>600s'];
@@ -105,6 +106,7 @@
     var FUNNEL_KEYS = ['name', 'pct', 'sources'];
     var ATTCK_KEYS = ['basis', 'basis_note', 'hits', 'id', 'name', 'sources', 'variant'];
     var BEHAVIOUR_LABEL_KEYS = ['hits', 'hosts', 'name'];
+    var AI_AGENT_KEYS = ['confidence', 'country', 'families', 'first_seen', 'hits', 'host_id', 'last_seen', 'rules'];
     var LURE_KEYS = ['countries', 'critical', 'cve', 'first_seen', 'first_seen_hour', 'group', 'hits', 'key', 'label', 'last_seen', 'last_seen_hour', 'owasp', 'path', 'paths_public', 'product', 'recent', 'sources', 'top_attack', 'top_sources'];
 
     var OBJECT_FIELDS = [
@@ -135,7 +137,8 @@
         'trend',
         'lure_health',
         'funnel',
-        'attck'
+        'attck',
+        'ai_agents'
     ];
 
     function isObject(value) {
@@ -688,6 +691,7 @@
         checkItems(data.lure_health, LURE_HEALTH_KEYS, 'lure_health', errors);
         checkItems(data.funnel, FUNNEL_KEYS, 'funnel', errors);
         checkItems(data.attck, ATTCK_KEYS, 'attck', errors);
+        checkItems(data.ai_agents, AI_AGENT_KEYS, 'ai_agents', errors);
 
         checkItems(data.lures, LURE_KEYS, 'lures', errors);
         if (Array.isArray(data.lures)) {
