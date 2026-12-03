@@ -135,6 +135,11 @@
         });
         bars('behaviour-list', patterns, 10);
 
+        rows('ai-agent-list', data.ai_agents, function (item) {
+            var families = Array.isArray(item.families) ? item.families.join(', ') : '';
+            return [item.host_id, item.country, families || 'unknown', item.confidence, num(item.hits), item.last_seen];
+        });
+
         rows('repeat-list', data.repeat_offenders, function (item) {
             return [item.host_id, item.country, num(item.sessions), num(item.hits), item.last_seen];
         });
