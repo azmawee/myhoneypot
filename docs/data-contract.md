@@ -82,9 +82,10 @@ A reduced `api.php` response from the sample snapshot looks like this. Live valu
 ```json
 {
   "schema_version": 2,
-  "generated_at": "2026-12-01T09:00:00+00:00",
-  "totals": {"hits": 12269, "unique_sources": 895, "weak_logins": 3558, "panel_access": 530},
-  "top_attack_type": {"name": "Config / Secret Probe", "count": 2513},
+  "generated_at": "2026-12-03T04:10:01+00:00",
+  "snapshot_id": "f024ee9f8b1fc6aa",
+  "totals": {"hits": 14877, "unique_sources": 1009, "weak_logins": 39, "panel_access": 652},
+  "top_attack_type": {"name": "Config / Secret Probe", "count": 3114},
   "attck_version": 4,
   "attck": [
     {"id": "T1190", "name": "Exploit Public-Facing Application", "basis": "observed", "basis_note": "CVE lure path hit or payload rule", "hits": 13, "sources": 7}
