@@ -12,6 +12,7 @@ Top level fields from `schema_version` 1 or 2:
 - `attribution`
 - `generated_at`
 - `generated_label`
+- `snapshot_id`
 - `has_data`
 - `totals`
 - `owasp`

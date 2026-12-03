@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.5] - 03/12/2026
+
+- Add optional `snapshot_id` to the public schema, a short hash of generated time and classification totals.
+- Document that pages and CSV with different `snapshot_id` values come from different snapshots.
+- Fix mojibake in README navigation links.
+
 ## [0.5.4] - 03/12/2026
 
 - Remove the internal `score` key from the map row allowlist; public map data now carries `count`, `critical`, `severity` and derived weights only.

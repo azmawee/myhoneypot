@@ -40,6 +40,7 @@
     // Allowlist ketat untuk key peringkat atas. Field baru mesti ditambah di sini
     // dengan sengaja, bukan terlepas masuk secara automatik.
     var OPTIONAL_TOP = [
+        'snapshot_id',
         'attack_windows',
         'attack_hits',
         'attack_sources',
@@ -407,6 +408,10 @@
 
         if (data.schema_version !== 1 && data.schema_version !== 2) {
             errors.push('schema_version must be 1 or 2');
+        }
+
+        if (Object.prototype.hasOwnProperty.call(data, 'snapshot_id') && !/^[a-f0-9]{16}$/.test(String(data.snapshot_id))) {
+            errors.push('snapshot_id must be 16 lowercase hex characters');
         }
 
         OBJECT_FIELDS.forEach(function (key) {

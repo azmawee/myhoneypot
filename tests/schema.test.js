@@ -285,3 +285,12 @@ test('internal score is no longer allowed in map rows', () => {
   payload.map_countries[country].score = 9;
   assert.ok(schema.validate(payload).some((error) => error.startsWith('unknown field: map_countries.' + country + '.score')));
 });
+
+test('snapshot_id is optional and must be a short hash', () => {
+  const good = JSON.parse(JSON.stringify(sample));
+  good.snapshot_id = '0123456789abcdef';
+  assert.deepEqual(schema.validate(good), []);
+  const bad = JSON.parse(JSON.stringify(sample));
+  bad.snapshot_id = 'not-a-hash';
+  assert.ok(schema.validate(bad).some((error) => error.startsWith('snapshot_id must be')));
+});

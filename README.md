@@ -1,8 +1,8 @@
-﻿# myhoneypot
+# myhoneypot
 
-[Page serangan](https://freebsd.my/serangan/) Â· [Data honeypot](https://freebsd.my/serangan/data.php)
+[Page serangan](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php)
 
-Live demo: [dashboard](https://freebsd.my/serangan/) Â· [API](https://freebsd.my/serangan/api.php)
+Live demo: [dashboard](https://freebsd.my/serangan/) - [API](https://freebsd.my/serangan/api.php)
 
 Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
@@ -42,7 +42,7 @@ The source of truth is the live API on `freebsd.my`. This repo only consumes it.
 
 ## Live endpoints
 
-These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` with `ETag` for API, map, and analytics, and `no-store` for the WAF feed and downloads. The documented per-IP limit is 120/min for API, map, and WAF feed, 30/min for analytics, 20/min for replay, and 5 per 10 minutes for downloads; excess requests get `429` with `Retry-After`. Poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format.
+These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` with `ETag` for API, map, and analytics, and `no-store` for the WAF feed and downloads. The documented per-IP limit is 120/min for API, map, and WAF feed, 30/min for analytics, 20/min for replay, and 5 per 10 minutes for downloads; excess requests get `429` with `Retry-After`. Poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format. Responses include `snapshot_id`, a short hash of the generation time and classification totals; a page or CSV with a different `snapshot_id` is from a different snapshot.
 
 | Endpoint | Output | Use |
 | --- | --- | --- |
