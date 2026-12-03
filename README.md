@@ -54,7 +54,11 @@ These endpoints are hosted outside this repo. The live server advertises GET, no
 | `https://freebsd.my/serangan/download.php?format=csv` | CSV download | Active lure table |
 | `https://freebsd.my/serangan/download.php?format=txt` | Text download | Readable report |
 | `https://freebsd.my/serangan/download.php?format=json&day=YYYY-MM-DD` | Daily archive | Sanitized snapshot kept for 30 days |
+| `https://freebsd.my/serangan/analytics.php` | Analytics HTML | Full analytics views, filters, compare, replay |
+| `https://freebsd.my/serangan/replay.php?host=HOST_ID&rmode=panel` | Replay JSON | Session replay for one host ID |
 | `https://freebsd.my/serangan/data.php` | HTML docs | Canonical API documentation |
+
+The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of the generation time, total hits and classification ledger. API, HTML analytics and downloads with the same `snapshot_id` describe the same snapshot. See [`docs/data-contract.md`](docs/data-contract.md) for the full field list.
 
 Per-IP limits: `api.php`, `map.php`, and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit returns `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
 
