@@ -62,6 +62,18 @@ The live contract is `schema_version` 2. Every response includes `snapshot_id`, 
 
 Per-IP limits: `api.php`, `map.php`, and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit returns `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
 
+## Embed widget
+
+Copy this snippet into your site and the widget fetches data from `map.php`. GitHub adds a copy button to the code block automatically.
+
+```html
+<div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
+<link rel="stylesheet" href="https://freebsd.my/assets/honeypot-map-embed-v2.css">
+<script src="https://freebsd.my/assets/honeypot-map-embed-v2.js" data-endpoint="https://freebsd.my/serangan/map.php" defer data-cfasync="false"></script>
+```
+
+Full example at [`examples/widget.html`](examples/widget.html). SRI and version pinning at [`docs/embed.md`](docs/embed.md).
+
 ## Quickstart
 
 ```sh
