@@ -1,6 +1,6 @@
 # myhoneypot
 
-[Page serangan](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php)
+[Page serangan](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php) - [Kisah Honeypot](https://freebsd.my/serangan/dari-404-ke-honeypot/)
 
 Live demo: [dashboard](https://freebsd.my/serangan/) - [API](https://freebsd.my/serangan/api.php)
 
