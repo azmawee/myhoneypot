@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.1] - 04/12/2026
+
+- Add `source_concentration` and `checks.top_source_share` so a dominant scanner is visible.
+- Document that high concentration is not filtered silently.
+
 ## [0.6.0] - 04/12/2026
 
 - Add `ai_agents` with ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon families, plus `named` and `behavior` confidence.

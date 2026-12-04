@@ -34,6 +34,10 @@ The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, seve
 
 Session replay groups a host ID's events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. The default `Aktiviti` mode list only sessions with admin actions (login, panel view, or submission intents) and drops probe noise; `Probe` keeps attack-only sessions. It shows up to 500 events and 10 sessions per host, plus 40 sessions per mode in the picker.
 
+## Data quality
+
+A single source can dominate the aggregates. The API reports `source_concentration.top_share_pct` and a `checks.top_source_share` flag so readers can see when one host is skewing attack type, OWASP or country charts. High concentration is not filtered out silently. Use `snapshot_id` and the checks block to confirm the page, API and downloads describe the same snapshot.
+
 ## Architecture
 
 ```text
