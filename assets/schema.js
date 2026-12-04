@@ -58,6 +58,7 @@
         'owasp_coverage',
         'behaviour',
         'ai_agents',
+        'canary',
         'velocity',
         'journeys',
         'repeat_offenders',
@@ -107,6 +108,7 @@
     var ATTCK_KEYS = ['basis', 'basis_note', 'hits', 'id', 'name', 'sources', 'variant'];
     var BEHAVIOUR_LABEL_KEYS = ['hits', 'hosts', 'name'];
     var AI_AGENT_KEYS = ['confidence', 'country', 'families', 'first_seen', 'hits', 'host_id', 'last_seen', 'rules'];
+    var CANARY_KEYS = ['fetch', 'hits', 'last_seen', 'use'];
     var LURE_KEYS = ['countries', 'critical', 'cve', 'first_seen', 'first_seen_hour', 'group', 'hits', 'key', 'label', 'last_seen', 'last_seen_hour', 'owasp', 'path', 'paths_public', 'product', 'recent', 'sources', 'top_attack', 'top_sources'];
 
     var OBJECT_FIELDS = [
@@ -124,6 +126,7 @@
         'country_coverage',
         'owasp_coverage',
         'behaviour',
+        'canary',
         'velocity'
     ];
 
@@ -625,6 +628,7 @@
         checkKeys(data.top_attack_type, TOP_ATTACK_KEYS, 'top_attack_type', errors);
         checkKeys(data.top_owasp, TOP_OWASP_KEYS, 'top_owasp', errors);
         checkKeys(data.behaviour, BEHAVIOUR_KEYS, 'behaviour', errors);
+        checkKeys(data.canary, CANARY_KEYS, 'canary', errors);
         if (isObject(data.behaviour)) {
             checkKeys(data.behaviour.features, BEHAVIOUR_FEATURE_KEYS, 'behaviour.features', errors);
             checkItems(data.behaviour.labels, BEHAVIOUR_LABEL_KEYS, 'behaviour.labels', errors);
