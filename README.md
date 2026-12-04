@@ -18,6 +18,7 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 - A zero dependency static dashboard that fetches the live JSON API.
 - API documentation, sanitized sample snapshots, and a widget embed example.
 - AI agent detection summaries with named and behaviour confidence.
+- Known pentest tool detection with per-tool subtypes.
 - Token umpan summaries that separate dead-key reads from real use attempts.
 - A clear boundary between private honeypot internals and public data.
 

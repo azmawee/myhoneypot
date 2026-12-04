@@ -17,7 +17,9 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 
 ## Scan categories
 
-Public attack types include `Scanner / Bot`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Penggunaan Token Umpan`.
+Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Penggunaan Token Umpan`.
+
+`Pentest Tool` covers known tools such as sqlmap, Nuclei, ffuf, Gobuster, Feroxbuster, Dirsearch, Nikto, Nmap, Masscan, WPScan, WhatWeb, httpx, Katana, Naabu, Subfinder, Amass, Dalfox, XSStrike, Commix, JoomScan, Droopescan, Wafw00f, Arjun, Burp Suite, OWASP ZAP, Acunetix, Nessus, OpenVAS, AppScan and Qualys. Tool names live in `attack_details` subtypes such as `tool_sqlmap`.
 
 Scanners are classified by user agent, path, payload and behaviour. A failed probe and a successful exploit are different. The public data counts requests that matched a rule.
 
