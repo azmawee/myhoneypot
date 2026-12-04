@@ -147,10 +147,10 @@
         }, 5);
         rows('canary-keys', canary.keys, function (item) {
             var ttu = item.time_to_use_s === null || item.time_to_use_s === undefined ? '-' : item.time_to_use_s + 's';
-            return [item.token, num(item.fetch), num(item.use), ttu, item.last_seen];
+            return [item.token, item.source || '-', num(item.fetch), num(item.use), ttu, item.last_seen];
         });
         rows('canary-events', canary.events, function (item) {
-            return [item.ts, item.host_id, item.country, item.type, item.token, item.method];
+            return [item.ts, item.host_id, item.country, item.type, item.source || '-', item.token, item.method];
         });
 
         rows('repeat-list', data.repeat_offenders, function (item) {
