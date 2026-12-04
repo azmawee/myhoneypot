@@ -17,6 +17,8 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 - A portfolio friendly case study for a public security data API.
 - A zero dependency static dashboard that fetches the live JSON API.
 - API documentation, sanitized sample snapshots, and a widget embed example.
+- AI agent detection summaries with named and behaviour confidence.
+- Token umpan summaries that separate dead-key reads from real use attempts.
 - A clear boundary between private honeypot internals and public data.
 
 ## What this repo is not
@@ -91,7 +93,7 @@ No build step, package manager, database, or secret is needed.
 ```text
 assets/      dashboard, schemas, embed widget
 data/        sanitized sample snapshots
-docs/        data contract, WAF feed, embed, privacy
+docs/        data contract, AI agents, token umpan, lures, WAF feed, embed, privacy
 examples/    widget demo page
 tests/       node tests and internal PHP checks
 tools/       sample capture helper
@@ -100,6 +102,9 @@ tools/       sample capture helper
 ## Docs
 
 - [Data contract](docs/data-contract.md): fields, semantics, MITRE ATT&CK mapping.
+- [AI agents](docs/ai-agents.md): detected families, confidence and limits.
+- [Token umpan](docs/canary.md): dead API keys, fetch vs use, public fields.
+- [Lures and scans](docs/lures.md): lure groups, scan categories and boundaries.
 - [WAF trend feed](docs/waf-feed.md): signals, rule suggestions, safe rollout.
 - [Embed widget](docs/embed.md): static embed and Subresource Integrity.
 - [Privacy and terms](docs/privacy.md): host ID pseudonyms, rounding, licensing.

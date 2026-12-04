@@ -1,0 +1,29 @@
+# Lures and scans
+
+The honeypot exposes decoy paths so scanners reveal their behaviour. Public data lists the path and the category, but not the decoy body.
+
+## Lure groups
+
+| Group | Examples | What it attracts |
+| --- | --- | --- |
+| WordPress | `/wp-admin/`, `/wp-login.php`, `/xmlrpc.php` | login attempts, user enumeration, plugin probing |
+| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json` | credential and key discovery |
+| Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
+| API | `/api/v1/`, `/openapi.json`, `/swagger.json` | API discovery and schema probing |
+| CVE | product-specific paths | exploit scanners and CVE checks |
+| Malware Artifact | upload and loader paths | webshell and payload uploads |
+| Catch-all | unknown paths | broad discovery and directory brute force |
+| Umpan | token endpoint | dead API key reads and use attempts |
+
+## Scan categories
+
+Public attack types include `Scanner / Bot`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Penggunaan Token Umpan`.
+
+Scanners are classified by user agent, path, payload and behaviour. A failed probe and a successful exploit are different. The public data counts requests that matched a rule.
+
+## Boundaries
+
+- Do not expect the full decoy body in public data.
+- Lure paths may change; use `lures` in the API rather than hardcoding.
+- Counts are observations. They are not attribution or proof of compromise.
+- IP addresses, raw user agents and payloads are not published.

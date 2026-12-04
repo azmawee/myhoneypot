@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 04/12/2026
+
+- Add `ai_agents` with ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon families, plus `named` and `behavior` confidence.
+- Add `canary` for token umpan: `fetch`, `use`, per-token keys, events, source lure, client family, auth header, content type, body size and follow-up.
+- Add AI agents and Token umpan panels to the dashboard.
+- Add docs for AI agents, token umpan, and lures and scans.
+- Keep full IP addresses internal; public data stays pseudonymous.
+
 ## [0.5.5] - 03/12/2026
 
 - Add optional `snapshot_id` to the public schema, a short hash of generated time and classification totals.
