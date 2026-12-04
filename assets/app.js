@@ -140,6 +140,12 @@
             return [item.host_id, item.country, families || 'unknown', item.confidence, num(item.hits), item.last_seen];
         });
 
+        var canary = data.canary && typeof data.canary === 'object' ? data.canary : {};
+        bars('canary-list', {
+            'Baca token': Number(canary.fetch || 0),
+            'Guna token': Number(canary.use || 0)
+        }, 5);
+
         rows('repeat-list', data.repeat_offenders, function (item) {
             return [item.host_id, item.country, num(item.sessions), num(item.hits), item.last_seen];
         });
