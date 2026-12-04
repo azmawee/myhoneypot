@@ -150,7 +150,7 @@
             return [item.token, item.source || '-', num(item.fetch), num(item.use), ttu, item.last_seen];
         });
         rows('canary-events', canary.events, function (item) {
-            return [item.ts, item.host_id, item.country, item.type, item.source || '-', item.token, item.method, item.family || '-', item.via || '-'];
+            return [item.ts, item.host_id, item.country, item.type, item.source || '-', item.token, item.method, item.family || '-', item.via || '-', item.content_type || '-', num(item.body_bytes)];
         });
 
         rows('repeat-list', data.repeat_offenders, function (item) {
