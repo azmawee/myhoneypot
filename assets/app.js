@@ -145,6 +145,13 @@
             'Baca token': Number(canary.fetch || 0),
             'Guna token': Number(canary.use || 0)
         }, 5);
+        rows('canary-keys', canary.keys, function (item) {
+            var ttu = item.time_to_use_s === null || item.time_to_use_s === undefined ? '-' : item.time_to_use_s + 's';
+            return [item.token, num(item.fetch), num(item.use), ttu, item.last_seen];
+        });
+        rows('canary-events', canary.events, function (item) {
+            return [item.ts, item.host_id, item.country, item.type, item.token, item.method];
+        });
 
         rows('repeat-list', data.repeat_offenders, function (item) {
             return [item.host_id, item.country, num(item.sessions), num(item.hits), item.last_seen];
