@@ -109,7 +109,7 @@
     var BEHAVIOUR_LABEL_KEYS = ['hits', 'hosts', 'name'];
     var AI_AGENT_KEYS = ['confidence', 'country', 'families', 'first_seen', 'hits', 'host_id', 'last_seen', 'rules'];
     var CANARY_KEYS = ['events', 'fetch', 'hits', 'hosts', 'keys', 'last_seen', 'use'];
-    var CANARY_EVENT_KEYS = ['country', 'family', 'followup', 'host_id', 'method', 'source', 'token', 'ts', 'type', 'via'];
+    var CANARY_EVENT_KEYS = ['body_bytes', 'content_type', 'country', 'family', 'followup', 'host_id', 'method', 'source', 'token', 'ts', 'type', 'via'];
     var CANARY_TOKEN_KEYS = ['fetch', 'last_seen', 'source', 'time_to_use_s', 'token', 'use'];
     var LURE_KEYS = ['countries', 'critical', 'cve', 'first_seen', 'first_seen_hour', 'group', 'hits', 'key', 'label', 'last_seen', 'last_seen_hour', 'owasp', 'path', 'paths_public', 'product', 'recent', 'sources', 'top_attack', 'top_sources'];
 
