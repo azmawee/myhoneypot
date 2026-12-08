@@ -6,14 +6,24 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 
 | Group | Examples | What it attracts |
 | --- | --- | --- |
-| WordPress | `/wp-admin/`, `/wp-login.php`, `/xmlrpc.php` | login attempts, user enumeration, plugin probing |
-| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json` | credential and key discovery |
+| WordPress | `/wp-admin/`, `/wp-login.php`, `/wp-json/wp/v2/users`, `/wp-admin/admin-ajax.php`, `/wp-content/.git/config` | login attempts, user enumeration, plugin probing, source leaks |
+| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config` | credential and key discovery |
 | Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
 | API | `/api/v1/`, `/openapi.json`, `/swagger.json` | API discovery and schema probing |
 | CVE | product-specific paths | exploit scanners and CVE checks |
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
 | Umpan | token endpoint | dead API key reads and use attempts |
+
+## Chained artifacts
+
+Some lures form a chain instead of standing alone. `/backup/README.txt` lists a restore order that points to `/internal/deploy-notes`, and that note points to `/internal/keys`. A scanner that reads one file is curious; one that follows the chain is moving from discovery toward escalation, and each step is logged with the same pseudonymous host ID.
+
+The `backup` listing also rotates its file names and dates every month, such as `db-2026-12.sql`. A hit on a month that no longer exists suggests a cached copy or a replayed artifact.
+
+## Decoy robots
+
+`robots.txt` keeps the real site rules and sitemap, and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. To a scanner this looks like a site that forgot those paths exist. Reading robots and then requesting a disallowed path is recorded like any other probe. Nothing is blocked, and legitimate crawlers still see the sitemap.
 
 ## Scan categories
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0] - 08/12/2026
+
+- Rotate token umpan every 30 days. Token format is `hp_canary_<slug>-<period>-<sig>`; older tokens still map to their original source lure.
+- Add `canary.trend` with up to 30 daily rows carrying `date`, `fetch`, `use` and `hits`.
+- AI agents panel now only counts hosts seen in the last 60 days, sorts by last seen then hits, prints per-family counts, and labels last update and last detection.
+- Chain decoy artifacts: `/backup/README.txt` points to `/internal/deploy-notes`, which points to `/internal/keys`.
+- Add decoy `robots.txt` entries for `/backup/`, `/internal/` and `/.git/` while keeping the real sitemap line.
+- Rotate backup file names and listing dates every month.
+- Add `/wp-content/.git/config` as a git config lure with its own canary token.
+- Update README and docs for rotation, trend, chaining and the 60 day window.
+
 ## [0.6.1] - 04/12/2026
 
 - Add `source_concentration` and `checks.top_source_share` so a dominant scanner is visible.
