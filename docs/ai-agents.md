@@ -33,6 +33,12 @@ The public API summarises sources that look like AI attack agents. The data is a
 - `rules`: whitelisted rule IDs.
 - `first_seen` and `last_seen`: rounded to the hour.
 
+## Window and order
+
+Only hosts with `last_seen` inside the last 60 days are published. Rows are sorted by `last_seen` first and `hits` second, so a quiet agent that came back recently still appears above an old noisy one. An empty list is a normal result when there was no AI agent traffic, not a sign of a broken collector.
+
+The dashboard shows `Kemas kini` for the snapshot time, `Terakhir dikesan` for the newest agent row, and a per-family count such as `artex (2)`. When nothing matched, it prints `Tiada agent AI dikesan dalam 60 hari terakhir.`
+
 ## Limits
 
 - User agents can be spoofed.

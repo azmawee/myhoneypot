@@ -9,6 +9,14 @@ A token umpan is a dead API key or endpoint planted in a lure file. If a scanner
 - A request that carries `Authorization`, `X-Api-Key` or another auth header, or uses a non-GET method, is `canary_use`.
 - The endpoint always returns `401` and never forwards traffic.
 
+## Rotation
+
+Tokens rotate every 30 days. The format is `hp_canary_<slug>-<period>-<sig>`, where `slug` names the lure source, `period` is the 30 day bucket in hex and `sig` is a short hash of slug and period.
+
+- The slug stays fixed, so a token found in an old leak still maps back to the lure that exposed it.
+- Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
+- A rotated token tells you whether a scanner is reading the current artifact or replaying an old one.
+
 ## Public fields
 
 `canary`:
@@ -20,6 +28,7 @@ A token umpan is a dead API key or endpoint planted in a lure file. If a scanner
 - `last_seen`: rounded to the hour.
 - `events`: up to 20 recent events.
 - `keys`: up to 10 tokens with `fetch`, `use`, `source` and `time_to_use_s`.
+- `trend`: up to 30 daily rows with `date`, `fetch`, `use` and `hits`.
 
 Each event carries:
 

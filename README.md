@@ -19,7 +19,8 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 - API documentation, sanitized sample snapshots, and a widget embed example.
 - AI agent detection summaries with named and behaviour confidence.
 - Known pentest tool detection with per-tool subtypes.
-- Token umpan summaries that separate dead-key reads from real use attempts.
+- Token umpan summaries that separate dead-key reads from real use attempts, with a 30 day key rotation and a daily trend.
+- Chained decoy artifacts, a decoy `robots.txt`, and monthly rotating file names.
 - A clear boundary between private honeypot internals and public data.
 
 ## What this repo is not
@@ -31,7 +32,7 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 
 ## What the dashboard shows
 
-The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise. The dashboard also has an AI agents panel that lists detected agent families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon, with `named` or `behavior` confidence. A token umpan panel shows dead API keys that were fetched or used, so you can see which lures attract real interaction.
+The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise. The dashboard also has an AI agents panel that lists detected agent families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon, with `named` or `behavior` confidence. The panel only counts hosts seen in the last 60 days, sorts by last seen first and hits second, and prints a per-family count plus `Kemas kini` and `Terakhir dikesan` labels. A token umpan panel shows dead API keys that were fetched or used, with a 30 day daily trend, so you can see which lures still attract real interaction.
 
 Session replay groups a host ID's events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. The default `Aktiviti` mode list only sessions with admin actions (login, panel view, or submission intents) and drops probe noise; `Probe` keeps attack-only sessions. It shows up to 500 events and 10 sessions per host, plus 40 sessions per mode in the picker.
 
