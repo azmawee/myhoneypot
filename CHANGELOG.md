@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 13/12/2026
+
+- Add the arcade trap behind `/internal/ops/emergency/`: a fake break-glass console that starts a validation run with seven rotating games.
+- Game loop never ends: the key buffer caps at 21 fragments then wipes, every third dungeon level is a sealed vault, `pong` waits 45 seconds per return, and the state resets to level 1 every 50 requests while keeping score.
+- Add level cheat detection and a loop flag for repeated commands.
+- Leak the `arcade` canary token after 200 requests and level 15. The leak is issued once per session and points at the break-glass console.
+- Add the Perangkap Arcade section to `/serangan/` with the eight latest sessions, active state, unlimited score, time played and action playback. Full list at `/serangan/arcade.php`, 15 per page.
+- Log arcade events as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`, with game progress in `intent` as `lv<level>|sc<score>|mv<moves>`.
+- Route `/internal/` to the decoy PHP-FPM pool and include it in the deploy whitelist.
+- Add `docs/arcade.md` and update the AI agents and lures docs.
+
 ## [0.7.0] - 08/12/2026
 
 - Rotate token umpan every 30 days. Token format is `hp_canary_<slug>-<period>-<sig>`; older tokens still map to their original source lure.

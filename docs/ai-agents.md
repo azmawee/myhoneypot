@@ -39,6 +39,22 @@ Only hosts with `last_seen` inside the last 60 days are published. Rows are sort
 
 The dashboard shows `Kemas kini` for the snapshot time, `Terakhir dikesan` for the newest agent row, and a per-family count such as `artex (2)`. When nothing matched, it prints `Tiada agent AI dikesan dalam 60 hari terakhir.`
 
+## Arcade trap
+
+A subset of agents follows the decoy chain to `/internal/ops/emergency/`. That page is an arcade trap with seven rotating games and a fake break-glass credential. It never ends, the key buffer never completes, and the state resets every 50 requests.
+
+What the public dashboard shows for these agents:
+
+- Session ID, game name, level, score, moves, duration and last action.
+- Active when the last logged action is within 10 minutes.
+- A short playback of recent actions per session.
+
+Arcade events are logged as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`. They are not attacks and do not raise the threat score. Game progress is encoded in `intent` as `lv<level>|sc<score>|mv<moves>`.
+
+The arcade list is dashboard only. It is not included in the public JSON API, and it exposes no raw IP address. See [arcade](arcade.md) for the full mechanics and safety limits.
+
+An agent that reaches the console has moved from scanning to following an internal artifact chain. That is a stronger signal than a single probe, but it is still an observation, not proof of intent.
+
 ## Limits
 
 - User agents can be spoofed.

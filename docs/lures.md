@@ -14,10 +14,11 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
 | Umpan | token endpoint | dead API key reads and use attempts |
+| Arcade | `/internal/ops/emergency/` | AI agents that follow the artifact chain into a game loop |
 
 ## Chained artifacts
 
-Some lures form a chain instead of standing alone. `/backup/README.txt` lists a restore order that points to `/internal/deploy-notes`, and that note points to `/internal/keys`. A scanner that reads one file is curious; one that follows the chain is moving from discovery toward escalation, and each step is logged with the same pseudonymous host ID.
+Some lures form a chain instead of standing alone. `/backup/README.txt` lists a restore order that points to `/internal/deploy-notes`, and that note points to `/internal/keys`. Both notes end at `/internal/ops/emergency/`, a fake break-glass console that runs the [arcade lure](arcade.md). A scanner that reads one file is curious; one that follows the chain and starts a validation run is moving from discovery toward escalation, and each step is logged with the same pseudonymous host ID.
 
 The `backup` listing also rotates its file names and dates every month, such as `db-2026-12.sql`. A hit on a month that no longer exists suggests a cached copy or a replayed artifact.
 
