@@ -667,7 +667,7 @@ Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/s
 
 The feed is its own v1 schema. It returns vendor-neutral signals and rule suggestions built only from the same public aggregates. Rules are suggestions, not an auto-block list.
 
-It is not plug-and-play. There is no vendor adapter yet: Cloudflare, Wordfence, AIOS and the rest need manual mapping, and a tag like `attack_type:Config / Secret Probe` is not an HTTP field by itself. If vendor adapters get built later, they should ship with mapping tests and a clear rollback path. Never turn a statistical suggestion into an auto-block rule.
+It is not plug-and-play. Cloudflare, Wordfence, AIOS and the rest need manual mapping, and a tag like `attack_type:Config / Secret Probe` is not an HTTP field by itself. There is a dry-run helper, `tools/waf-adapter.js`, that maps rules to Cloudflare expressions or generic JSON without calling any vendor API. It only maps real HTTP fields (`uri` or `path` contains, `country` equals), skips `tag` rules, turns `challenge` into Cloudflare `managed_challenge`, and never emits `block`. Run it with `node tools/waf-adapter.js --vendor cloudflare data/sample-waf-feed.json` or `--vendor generic`. Never turn a statistical suggestion into an auto-block rule.
 
 | Basis | Meaning |
 | --- | --- |
@@ -836,6 +836,7 @@ This project demonstrates:
 - Add the decoy SSO portal at `/internal/ops/sso/`, declared as a honeypot, with generic operator code fields and no credential value logging.
 - Point sitemap, `security.txt`, fake debug log and backup notes at the SSO portal before the arcade console.
 - Document the SSO portal events, rate limits, body cap and off switch in the README.
+- Add a dry-run WAF adapter (`tools/waf-adapter.js`) for Cloudflare and generic JSON output, with mapping tests and no auto-apply.
 
 ### [0.8.2] - 22/12/2026
 
