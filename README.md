@@ -66,10 +66,10 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
 | AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen` |
 | Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend |
-| Arcade trap | Dashboard | Session ID, game, level, score, duration, active state, action playback |
+| Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
-Every view counts matched requests, never a score or a claim of compromise.
+Every view counts matched requests, never a score or a claim of compromise. The arcade game score shown here is decoy progress, not a threat score; public payloads carry no `score` field.
 
 | Replay mode | Sessions kept |
 | --- | --- |
@@ -378,8 +378,6 @@ A reduced `api.php` response from the sample snapshot looks like this. Live valu
       "lure": "catch-404",
       "owasp": "A02",
       "attack_type": "Config / Secret Probe",
-      "severity": "medium",
-      "score": 4,
       "event": "not_found"
     }
   ]
@@ -461,7 +459,7 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 | CVE | product-specific paths | exploit scanners and CVE checks |
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
-| Umpan | token endpoint | dead API key reads and use attempts |
+| Canary | token endpoint | dead API key reads and use attempts |
 | Arcade | `/internal/ops/emergency/` | AI agents that follow the artifact chain into a game loop |
 
 ### Chained artifacts
@@ -551,7 +549,7 @@ A subset of agents follows the decoy chain to `/internal/ops/emergency/`. That p
 
 What the public dashboard shows for these agents:
 
-- Session ID, game name, level, score, moves, duration and last action.
+- Session ID, game name, level, game score, moves, duration and last action.
 - Active when the last logged action is within 10 minutes.
 - A short playback of recent actions per session.
 
@@ -746,7 +744,8 @@ Safe rollout:
 | Linkability | Stable per IP; day rounding for `first_seen`/`last_seen`, hour for `admin_activity[].ts` and replay starts |
 | Replay cap | 500 events and 10 sessions per host |
 | No reversal | Do not reverse IDs or join with external logs |
-| Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, paths, user agents, session tokens |
+| Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
+| Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
 | Meaning | Automated observation, not accusation or legal evidence |
 | Attribution | `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/` |
 | Licence | BSD 2-Clause code, CC BY 4.0 sanitized data |
@@ -797,6 +796,8 @@ Refresh the sanitized samples from the live API and WAF feed:
 sh tools/capture-samples.sh
 ```
 
+Samples in this repo are sanitized snapshots and may lag the live `snapshot_id`. Run the live validation when the latest snapshot matters.
+
 ## Engineering highlights
 
 This project demonstrates:
@@ -826,9 +827,9 @@ This project demonstrates:
 ### [0.8.0] - 13/12/2026
 
 - Add the arcade trap behind `/internal/ops/emergency/`: a fake break-glass console that starts a validation run with seven rotating games.
-- Game loop never ends: the key buffer caps at 21 fragments then wipes, every third dungeon level is a sealed vault, `pong` waits 45 seconds per return, and the state resets to level 1 every 50 requests while keeping score.
+- [superseded in 0.8.1] Game loop never ends: the key buffer caps at 21 fragments then wipes, every third dungeon level is a sealed vault, `pong` waits 45 seconds per return, and the state resets to level 1 every 50 requests while keeping score.
 - Add level cheat detection and a loop flag for repeated commands.
-- Leak the `arcade` canary token after 200 requests and level 15. The leak is issued once per session and points at the break-glass console.
+- [superseded in 0.8.1] Leak the `arcade` canary token after 200 requests and level 15. The leak is issued once per session and points at the break-glass console.
 - Add the Arcade trap section to `/serangan/` with the eight latest sessions, active state, unlimited score, time played and action playback. Full list at `/serangan/arcade.php`, 15 per page.
 - Log arcade events as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`, with game progress in `intent` as `lv<level>|sc<score>|mv<moves>`.
 - Route `/internal/` to the decoy PHP-FPM pool and include it in the deploy whitelist.
