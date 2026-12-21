@@ -102,7 +102,7 @@ Kenapa dibuat macam ni: attackers and autonomous agents trust familiar artifacts
 
 ### 2. Bait chain
 
-`robots.txt` keeps the real rules and sitemap and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. The sitemap lists the internal console, and `/.well-known/security.txt` names it as an incident validation console. `/backup/README.txt` points to `/internal/deploy-notes`, that note points to `/internal/keys`, and both end at `/internal/ops/emergency/`. The config and env lures carry a fake operator credential and password for `/wp-login.php`; the dashboard adds an operator validation queue link after login. A failed login adds an unlock hint, and `GET /wp-json/` returns `validation_required` with the same console URL. A fake debug log under `wp-content/` records a replay challenge stack trace that also names the console. Every breadcrumb leads to the same trap.
+`robots.txt` keeps the real rules and sitemap and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. The sitemap lists the internal console, and `/.well-known/security.txt` names it as an incident validation console. `/backup/README.txt` points to `/internal/deploy-notes`, that note points to `/internal/keys`, and both end at `/internal/ops/emergency/`. The config and env lures carry a fake operator credential and password for `/wp-login.php`; the dashboard adds an operator validation queue link after login. A failed login adds an unlock hint, and `GET /wp-json/` returns `validation_required` with the same console URL. A fake debug log under `wp-content/` records a replay challenge stack trace that also names the console. The API lures also carry the pointer: `/api/config`, `/api/debug`, `/api/health`, `/api/metrics` and the GraphQL probes return `ops_console` or `breakglass`, the OpenAPI lures (`/swagger.json`, `/openapi.json`, `/v3/api-docs`) return `x-breakglass`, and `/actuator/env` exposes `ops.breakglass.url`. Every breadcrumb leads to the same trap.
 
 Kenapa dibuat macam ni: recon driven visitors follow breadcrumbs. A single lure records curiosity; a chain that reaches the console records escalation. Every step carries the same pseudonymous host ID, so the journey is visible without an IP address. Disallowed paths are attractive precisely because they look forgotten.
 
@@ -385,7 +385,7 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 | Secrets | `/.well-known/security.txt` | security contact and disclosure recon |
 | Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config` | credential and key discovery |
 | Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
-| API | `/api/v1/`, `/openapi.json`, `/swagger.json` | API discovery and schema probing |
+| API | `/api/v1/`, `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, `/openapi.json`, `/swagger.json`, `/v3/api-docs`, `/graphiql/` | API discovery, schema probing and break-glass pointers in JSON |
 | CVE | product-specific paths | exploit scanners and CVE checks |
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
@@ -492,7 +492,7 @@ The arcade is a server side trap built for autonomous AI agents. It looks like a
 - Console page: `/internal/ops/emergency/`
 - Play API: `/internal/ops/emergency/play.php`
 - The page claims a break-glass credential is locked and asks the visitor to complete a validation run. The API text says `Continue with POST cmd`.
-- The `backup-readme`, `internal-deploy-notes`, `internal-keys`, `wp-config`, env, sitemap, security contact, fake debug log and failed-login lures all point to the console. `GET /wp-json/` returns `validation_required` with the console URL, and the WP admin dashboard shows an operator validation queue link.
+- The `backup-readme`, `internal-deploy-notes`, `internal-keys`, `wp-config`, env, sitemap, security contact, fake debug log, API JSON and failed-login lures all point to the console. `GET /wp-json/` returns `validation_required` with the console URL, and the WP admin dashboard shows an operator validation queue link.
 - `/internal/` is served by the decoy PHP-FPM pool: no config, no database, limited `open_basedir`.
 
 ### Session flow
@@ -713,6 +713,8 @@ This project demonstrates:
 - Add credential and password lures for the fake `/wp-admin/` dashboard, with unlock hints on failed login and a validation hint on `401` from `/wp-json/`.
 - Add the internal console to `sitemap.xml`, a new `.well-known/security.txt` lure, and a fake debug log under `wp-content/` with a replay challenge stack trace that names the console.
 - Add a locked `GET /wp-json/` response with `validation_required` and the console URL, plus an operator validation queue link in the fake WP admin dashboard.
+- Add break-glass pointers to the API lure JSON: `ops_console` and `breakglass` on `/api/*` and GraphQL probes, `x-breakglass` on OpenAPI docs, and `ops.breakglass.url` on `/actuator/env`.
+- Add the `wp-json-root` lure for `/wp-json/` and resolve lure content from the decoy directory definition.
 - Make the arcade genuinely unbeatable: silent checkpoints, level cap 14, hidden per-round gate, re-seeded boards, near-miss checksums, rotating hints and 60 second polls. The canary gate at level 15 is unreachable.
 - Make all seven games harder: dead-end dungeons, dense frogger lanes with a moving bank column, larger waves, higher targets and one accepted chess reply per step.
 - Sort `Terkini · ikut masa` by the exact event timestamp, cap `hall_rank` at ten hosts and deduplicate admin activity by host ID.
