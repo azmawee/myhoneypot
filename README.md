@@ -334,7 +334,7 @@ Top level fields from `schema_version` 1 or 2:
 | `totals.weak_logins`, `totals.weak_logins_attack` | Successful weak logins in `attack` bucket only; second key is an alias; non-attack dispositions excluded |
 | Score | No score field in public payloads |
 | `first_seen`, `last_seen` | Rounded to day |
-| `admin_activity[].ts` | Rounded to hour |
+| `admin_activity[].ts` | Rounded to hour; `ts_raw` is rejected by the public validator |
 | `recent[].ts` | Minute level for map and ticker |
 
 ### MITRE ATT&CK mapping
