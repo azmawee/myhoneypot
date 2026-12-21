@@ -19,11 +19,11 @@ function hp_assert_true(bool $ok, string $message): void
 }
 
 $label = hp_public_attack_label('Command Injection');
-hp_assert_true($label === 'Command Injection Attempt', 'legacy attack label is normalized');
+hp_assert_true($label === 'Shell Execution Attempt', 'legacy attack label is normalized');
 
 $row = hp_public_normalize_attack_row(['top_attack' => 'Command Injection', 'attack_type' => 'Command Injection']);
-hp_assert_true($row['top_attack'] === 'Command Injection Attempt', 'top_attack is normalized');
-hp_assert_true($row['attack_type'] === 'Command Injection Attempt', 'attack_type is normalized');
+hp_assert_true($row['top_attack'] === 'Shell Execution Attempt', 'top_attack is normalized');
+hp_assert_true($row['attack_type'] === 'Shell Execution Attempt', 'attack_type is normalized');
 
 $source = hp_public_whitelist_sources([[
     'host_id' => 'abc123',
@@ -51,7 +51,7 @@ $event = hp_public_whitelist_events([[
 foreach (['evidence', 'password', 'username'] as $key) {
     hp_assert_true(!array_key_exists($key, $event), $key . ' is not published');
 }
-hp_assert_true($event['attack_type'] === 'Command Injection Attempt', 'event attack_type is normalized');
+hp_assert_true($event['attack_type'] === 'Shell Execution Attempt', 'event attack_type is normalized');
 
 $minute = hp_round_time('2026-11-28T16:39:24+00:00', 'minute');
 $hour = hp_round_time('2026-11-28T16:39:24+00:00', 'hour');
