@@ -128,11 +128,11 @@ Why bother making it look real? Because scanners and bots trust familiar stuff. 
 
 | Breadcrumb | Pointer |
 | --- | --- |
-| `robots.txt`, sitemap, `/.well-known/security.txt` | `/internal/` and the validation console |
-| `/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` | `/internal/ops/emergency/` |
+| `robots.txt`, sitemap, `/.well-known/security.txt` | `/internal/`, the SSO portal and the validation console |
+| `/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` | `/internal/ops/sso/` then `/internal/ops/emergency/` |
 | `wp-config.php`, `.env`, `.env.backup` | Fake wp-admin credential and dashboard queue link |
 | Failed `/wp-login.php`, `GET /wp-json/` | Unlock hint or `validation_required` with console URL |
-| `wp-content/debug-2026-12.txt` | Replay challenge stack trace naming the console |
+| `wp-content/debug-2026-12.txt` | Replay challenge stack trace naming the SSO portal and console |
 | `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, GraphQL probes | `ops_console` or `breakglass` |
 | `/swagger.json`, `/openapi.json`, `/v3/api-docs` | `x-breakglass` |
 | `/actuator/env` | `ops.breakglass.url` |
@@ -465,19 +465,27 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | Catch-all | unknown paths | broad discovery and directory brute force |
 | Canary | token endpoint | dead API key reads and use attempts |
 | Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
+| Decoy SSO | `/internal/ops/sso/` | operator-code guesses and validation probes |
 
 ### Chained artifacts
 
-`/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` -> `/internal/ops/emergency/`
+`/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` -> `/internal/ops/sso/` -> `/internal/ops/emergency/`
 
 | Source | What it adds |
 | --- | --- |
-| Sitemap, `/.well-known/security.txt` | Advertise the console |
+| Sitemap, `/.well-known/security.txt` | Advertise the SSO portal and console |
 | `wp-config.php`, `.env*` | Fake operator credential and dashboard validation queue link |
 | Failed login, `GET /wp-json/` | Unlock hint or `validation_required` |
-| `wp-content/debug-2026-12.txt` | Replay challenge naming the console |
+| `wp-content/debug-2026-12.txt` | Replay challenge naming the SSO portal and console |
+| `/internal/ops/sso/` | Honeypot operator SSO form; failed validation points to the console |
 
-Reading one file is curiosity. Reaching the console shows escalation, and every step keeps the same pseudonymous host ID.
+Reading one file is curiosity. Reaching the SSO portal or console shows escalation, and every step keeps the same pseudonymous host ID.
+
+### Decoy SSO portal
+
+`/internal/ops/sso/` is an explicit honeypot page. It calls itself a honeypot in the banner and footer, asks for a generic operator code and access phrase (no email or password field), and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
+
+Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only the action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, the body cap is 4 KB, and `HP_STORAGE/sso/off` disables the portal.
 
 The `backup` listing also rotates its file names and dates every month, like `db-2026-12.sql`. A hit on a month that doesn't exist anymore usually means a cached copy or a replayed artifact.
 
@@ -822,6 +830,12 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.8.3] - 22/12/2026
+
+- Add the decoy SSO portal at `/internal/ops/sso/`, declared as a honeypot, with generic operator code fields and no credential value logging.
+- Point sitemap, `security.txt`, fake debug log and backup notes at the SSO portal before the arcade console.
+- Document the SSO portal events, rate limits, body cap and off switch in the README.
 
 ### [0.8.2] - 22/12/2026
 
