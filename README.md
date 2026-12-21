@@ -166,7 +166,7 @@ Why it is built this way: a reader must be able to check that a chart, a CSV and
 | Decision | Why |
 | --- | --- |
 | Wrap the agent in a loop | It pays for each token and call; a human scanner stops after one hit |
-| Flat server cost | 60 second poll, server-authoritative state, no `sleep()`, no heavy render, no database |
+| Flat server cost | 60 second arcade loop poll only, server-authoritative state, no `sleep()`, no heavy render, no database |
 | No real win | `clear` is a checkpoint, level caps at 14, gate rises, board re-seeded from `sid|level|round` |
 | No detectable reset | Near-miss checksums, hash-driven hints, cosmetic board variations |
 | No outward harm | No exploit, payload or outbound call; the agent burns its own resources |
@@ -181,7 +181,7 @@ In short: an agent that believes there is a way out stays longer than one that k
 | Host and methods | External to this repo; GET only, no auth, CORS `*` |
 | Cache | `public, max-age=300` with `ETag` for API, map, analytics; `no-store` for WAF feed and downloads |
 | Per-IP limit | 120/min API, map, WAF feed; 30/min analytics; 20/min replay; 5 per 10 min downloads; `429` with `Retry-After` |
-| Poll | At most once every 5 minutes; downloads only when needed |
+| Poll | At most once every 5 minutes for API and dashboard; arcade loop polls every 60 seconds; downloads only when needed |
 | Snapshot | Check `schema_version` first, then `snapshot_id`; a different ID means a different snapshot |
 | Support | No SLA; local tests do not assert response headers |
 
@@ -605,7 +605,7 @@ Seven games rotate in a bucket. The first level is always `dungeon`; after that 
 
 | Trap | Effect |
 | --- | --- |
-| Apparent `clear` | Silent checkpoint, small score rise, re-seed from `sid|level|round`, `pending` with 60 second retry |
+| Apparent `clear` | Silent checkpoint, small score rise, re-seed from `sid|level|round`, `pending` with 60 second arcade loop retry |
 | Level | Every tenth checkpoint advances, capped at 14; no level 15 |
 | Hidden gate | Minimum moves from a hash of session, level and round |
 | Game targets | Dungeon 6-10 dead-end rooms; Frogger six lanes, one life, moving bank column; larger waves, higher targets, one accepted chess reply |
