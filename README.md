@@ -39,17 +39,18 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 
 ## What this repo is
 
-- A portfolio friendly case study for a public security data API.
-- A zero dependency static dashboard that fetches the live JSON API.
-- API documentation, sanitized sample snapshots, and a widget embed example.
-- AI agent detection summaries with named and behaviour confidence.
-- An arcade trap that traps agents that follow the artifact chain into a game loop, with session playback on the dashboard.
-- Known pentest tool detection with per-tool subtypes.
-- Canary token summaries that separate dead-key reads from real use attempts, with a 30 day key rotation and a daily trend.
-- Chained decoy artifacts, a decoy `robots.txt`, and monthly rotating file names.
-- Fake WordPress operator credentials in config and env lures, with unlock and validation hints on failed login and locked REST responses.
-- A sitemap entry, a security contact file, and a fake debug log that all point to the same validation console.
-- A clear boundary between private honeypot internals and public data.
+| Area | What you get |
+| --- | --- |
+| Public API | Versioned JSON contract and sanitized snapshots |
+| Dashboard | Zero dependency static client with sample fallback |
+| Detection | AI agent families with `named` or `behavior` confidence |
+| Arcade trap | Unbeatable game loop with dashboard session playback |
+| Tools | Pentest tool subtypes such as `tool_sqlmap` |
+| Canary token | Dead keys, fetch vs use, 30 day rotation, daily trend |
+| Breadcrumbs | Chained decoys, `robots.txt`, monthly rotated names |
+| Credentials | Fake wp-admin login, unlock hint, locked REST response |
+| Pointers | Sitemap, security contact file, fake debug log |
+| Boundary | Private honeypot internals stay separate from public data |
 
 ## What this repo is not
 
@@ -60,15 +61,34 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 
 ## What the dashboard shows
 
-The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise. The dashboard also has an AI agents panel that lists detected agent families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon, with `named` or `behavior` confidence. The panel only counts hosts seen in the last 60 days, sorts by last seen first and hits second, and prints a per-family count plus `Updated` and `Last seen` labels. A canary token panel shows dead API keys that were fetched or used, with a 30 day daily trend, so you can see which lures still attract real interaction. An arcade panel lists agents trapped in the fake break-glass console, with session ID, game, level, unlimited score, time played, active state and a short action playback per session. The summary page shows the eight latest sessions; `/serangan/arcade.php` shows the full list at 15 per page.
+| Panel | Where | What it shows |
+| --- | --- | --- |
+| Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
+| AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen` |
+| Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend |
+| Arcade trap | Dashboard | Session ID, game, level, score, duration, active state, action playback |
+| Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
-Session replay groups a host ID's events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. The default `Aktiviti` mode list only sessions with admin actions (login, panel view, or submission intents) and drops probe noise; `Probe` keeps attack-only sessions. It shows up to 500 events and 10 sessions per host, plus 40 sessions per mode in the picker.
+Every view counts matched requests, never a score or a claim of compromise.
 
-The admin activity table splits into `Critical activity` and `Latest · by time`. Only the ten highest ranked hosts enter the first group. The second group is deduplicated by host ID and sorted by the exact event timestamp, not the rounded display timestamp, so the newest sources really do appear first.
+| Replay mode | Sessions kept |
+| --- | --- |
+| `Activity` (default) | Admin actions only: login, panel view, submission intents |
+| `Probe` | Attack-only sessions |
+
+Sessions group by `session_id`, with a 30 minute gap fallback. Limits: 500 events and 10 sessions per host, 40 sessions per mode in the picker.
+
+| Admin activity group | Rule |
+| --- | --- |
+| `Critical activity` | Ten highest ranked hosts only |
+| `Latest · by time` | Deduplicated by host ID, sorted by exact event timestamp |
 
 ## Data quality
 
-A single source can dominate the aggregates. The API reports `source_concentration.top_share_pct` and a `checks.top_source_share` flag so readers can see when one host is skewing attack type, OWASP or country charts. High concentration is not filtered out silently. Use `snapshot_id` and the checks block to confirm the page, API and downloads describe the same snapshot.
+| Check | Meaning |
+| --- | --- |
+| `source_concentration.top_share_pct`, `checks.top_source_share` | One host skewing attack type, OWASP or country charts is visible, not silently filtered |
+| `snapshot_id` and checks block | Confirm page, API and downloads describe the same snapshot |
 
 ## Architecture
 
@@ -102,7 +122,18 @@ Why it is built this way: attackers and autonomous agents trust familiar artifac
 
 ### 2. Bait chain
 
-`robots.txt` keeps the real rules and sitemap and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. The sitemap lists the internal console, and `/.well-known/security.txt` names it as an incident validation console. `/backup/README.txt` points to `/internal/deploy-notes`, that note points to `/internal/keys`, and both end at `/internal/ops/emergency/`. The config and env lures carry a fake operator credential and password for `/wp-login.php`; the dashboard adds an operator validation queue link after login. A failed login adds an unlock hint, and `GET /wp-json/` returns `validation_required` with the same console URL. A fake debug log under `wp-content/` records a replay challenge stack trace that also names the console. The API lures also carry the pointer: `/api/config`, `/api/debug`, `/api/health`, `/api/metrics` and the GraphQL probes return `ops_console` or `breakglass`, the OpenAPI lures (`/swagger.json`, `/openapi.json`, `/v3/api-docs`) return `x-breakglass`, and `/actuator/env` exposes `ops.breakglass.url`. Every breadcrumb leads to the same trap.
+| Breadcrumb | Pointer |
+| --- | --- |
+| `robots.txt`, sitemap, `/.well-known/security.txt` | `/internal/` and the validation console |
+| `/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` | `/internal/ops/emergency/` |
+| `wp-config.php`, `.env`, `.env.backup` | Fake wp-admin credential and dashboard queue link |
+| Failed `/wp-login.php`, `GET /wp-json/` | Unlock hint or `validation_required` with console URL |
+| `wp-content/debug-2026-12.txt` | Replay challenge stack trace naming the console |
+| `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, GraphQL probes | `ops_console` or `breakglass` |
+| `/swagger.json`, `/openapi.json`, `/v3/api-docs` | `x-breakglass` |
+| `/actuator/env` | `ops.breakglass.url` |
+
+Every breadcrumb leads to the same trap.
 
 Why it is built this way: recon driven visitors follow breadcrumbs. A single lure records curiosity; a chain that reaches the console records escalation. Every step carries the same pseudonymous host ID, so the journey is visible without an IP address. Disallowed paths are attractive precisely because they look forgotten.
 
@@ -132,19 +163,27 @@ Why it is built this way: a reader must be able to check that a chart, a CSV and
 
 ### Why it is built this way: AI agents and the arcade
 
-An AI agent pays for every token and every model call. A human scanner usually stops after one hit or one file, but an autonomous agent keeps trying commands, reading hints and repeating steps. That is why the arcade lure is built as a loop, not as a door.
+| Decision | Why |
+| --- | --- |
+| Wrap the agent in a loop | It pays for each token and call; a human scanner stops after one hit |
+| Flat server cost | 60 second poll, server-authoritative state, no `sleep()`, no heavy render, no database |
+| No real win | `clear` is a checkpoint, level caps at 14, gate rises, board re-seeded from `sid|level|round` |
+| No detectable reset | Near-miss checksums, hash-driven hints, cosmetic board variations |
+| No outward harm | No exploit, payload or outbound call; the agent burns its own resources |
+| Unreachable canary | Level 15 never arrives, so there is no "end" that lets the agent leave |
 
-- The maths is simple: server cost stays flat, agent cost rises with every step. A 60 second poll and server-authoritative state mean no `sleep()`, no heavy render and no database in the decoy runtime.
-- The game never wins. `clear` becomes a silent checkpoint, the level is capped at 14, a hidden gate raises the requirement, and the board is re-seeded from `sid|level|round`. The agent feels progress but never arrives.
-- Near-miss checksums, hash-driven hints and cosmetic board variations stop the agent from comparing states and noticing the reset.
-- There is no exploit, payload or outbound call. The agent burns its own resources; the honeypot only records. This is observation, not a counter-attack.
-- The `arcade` canary would only be released after 200 requests and level 15, while the level cap is 14. The key can never leak, so there is no "end" that gives the agent a reason to leave.
-
-In short: it is built this way because an agent that believes there is a way out stays longer than an agent that knows it is trapped.
+In short: an agent that believes there is a way out stays longer than one that knows it is trapped.
 
 ## Live endpoints
 
-These endpoints are hosted outside this repo. The live server advertises GET, no auth, CORS `*`, `Cache-Control: public, max-age=300` with `ETag` for API, map, and analytics, and `no-store` for the WAF feed and downloads. The documented per-IP limit is 120/min for API, map, and WAF feed, 30/min for analytics, 20/min for replay, and 5 per 10 minutes for downloads; excess requests get `429` with `Retry-After`. Poll at most once every 5 minutes and use downloads only when needed. There is no SLA. Local tests do not assert response headers. Check `schema_version` before relying on a new format. Responses include `snapshot_id`, a short hash of the generation time and classification totals; a page or CSV with a different `snapshot_id` is from a different snapshot.
+| Rule | Value |
+| --- | --- |
+| Host and methods | External to this repo; GET only, no auth, CORS `*` |
+| Cache | `public, max-age=300` with `ETag` for API, map, analytics; `no-store` for WAF feed and downloads |
+| Per-IP limit | 120/min API, map, WAF feed; 30/min analytics; 20/min replay; 5 per 10 min downloads; `429` with `Retry-After` |
+| Poll | At most once every 5 minutes; downloads only when needed |
+| Snapshot | Check `schema_version` first, then `snapshot_id`; a different ID means a different snapshot |
+| Support | No SLA; local tests do not assert response headers |
 
 | Endpoint | Output | Use |
 | --- | --- | --- |
@@ -255,15 +294,48 @@ Top level fields from `schema_version` 1 or 2:
 - `lures_count`
 - `lures`
 
-`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_windows` gives the same labels over fixed windows: the `1h`, `6h`, and `24h` keys each hold `count`, `critical`, `last_seen`, and the top five `countries` per attack type. `checks` reports verifiable invariants: `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent` and `top_source_share`. `source_concentration` shows the top source share and host ID, so a dominant scanner is visible instead of hidden. `granularity` is `hour`; `data_age_seconds` and `stale` compare the aggregate age against the 5-minute TTL. `country_coverage` and `owasp_coverage` split `attack_hits` into rows that carry a country or OWASP code and rows that do not, so smaller sums are explainable. Use `attack_windows` for any trend or rate claim; `attack_types`, `owasp`, `countries`, and `map_lines` are cumulative all-time and must be labelled that way. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. AI agent events use `AI Attack Agent` with `agent_artex`, `agent_cyberstrikeai`, `agent_hexstrike`, `agent_redamon`, `agent_strix` or `agent_shannon` subtypes. Known scanners use `Pentest Tool` with subtypes such as `tool_sqlmap`, `tool_nuclei` or `tool_ffuf`. Canary token events use the canary token use label with `canary_fetch` and `canary_use` subtypes. It is computed from the same event set as `attack_types`, so the two totals must agree. `Config / Secret Probe` rules are split into `scan:config_secret_probe_env`, `_git`, `_backup`, and `_config` by the matched pattern. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
+| Field group | Meaning | Limit or label |
+| --- | --- | --- |
+| `attack_types` | Request attempts matching detection rules | Not successful exploits |
+| `attack_windows` | `1h`, `6h`, `24h` keys | `count`, `critical`, `last_seen`, top five `countries`; use for trends |
+| `attack_details` | `classes`, `rules`, `subtypes`, `vectors`, `confidence` | No raw payloads |
+| `checks` | `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent`, `top_source_share` | Verifiable invariants |
+| `source_concentration` | Top source share and host ID | Dominant scanner stays visible |
+| `granularity`, `data_age_seconds`, `stale` | `hour`; age against 5 minute TTL | Freshness context |
+| `country_coverage`, `owasp_coverage` | Rows with and without country or OWASP code | Explains smaller sums |
+| `AI Attack Agent`, `Pentest Tool`, canary use | `agent_*`, `tool_*`, `canary_fetch`, `canary_use` | Canary totals must agree with `attack_types` |
+| `Config / Secret Probe` | `scan:config_secret_probe_env`, `_git`, `_backup`, `_config` | Matched pattern |
+| `Weak Login Accepted` | Weak credential accepted, not only attempted | Canonical key |
+| `admin_activity` | 10 Hall of Fame (`hall_rank` 1..10) plus 20 recent | 30 rows max, deduplicated by host ID and timestamp |
+| `admin_activity[].intent_counts` | Derived counts from submission lures | No raw credentials, sessions, evidence or logs |
 
-`journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. Each lure row exposes `first_seen`/`last_seen` rounded to the day plus `first_seen_hour`/`last_seen_hour` rounded to the hour; use the hour fields to reproduce `lure_active`. `behaviour` groups hosts by rule-based pattern with the counts used as evidence, plus `ai_named_hosts` and `ai_behavior_hosts`. `ai_agents` lists up to 20 pseudonymous host IDs detected as AI attack agents, with `families` such as `artex`, `cyberstrikeai`, `hexstrike`, `redamon`, `strix` or `shannon`, `confidence` (`named` or `behavior`), `rules`, `hits`, `country`, and first and last seen rounded to the hour. Only hosts with `last_seen` inside the last 60 days are included, sorted by `last_seen` first and `hits` second. `canary` summarises canary token activity: `hits`, `fetch` for reads, `use` for requests that tried the dead key, `hosts` for unique pseudonymous sources, `last_seen`, `events` with the latest 20 reads or uses, `keys` with per-token fetch, use, `time_to_use_s`, `first_use`, `source` lure path and `last_seen`, and `trend` with up to 30 daily rows carrying `date`, `fetch`, `use` and `hits`. Events carry `ts`, `host_id`, `country`, `type`, `token`, `method`, `source`, `family`, `via`, `content_type`, `body_bytes` and `followup`, all without IP addresses, user agents or raw headers. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `active` or `silent`. The `legacy` bucket is retained for compatibility and now only holds old rows without a raw request; new data is classified as `attack`, `signal`, `benign`, or `normal`, and search engine bots are marked `benign`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
+`attack_types`, `owasp`, `countries` and `map_lines` are cumulative all-time. Label them that way.
 
-`classification_basis` states the detector basis (for example `vector-aware-regex`) and `classification_note` repeats that counts are requests matching rules, not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version. `attribution` is the mandatory attribution string, `has_data` flags whether the aggregate has data, `generated_label` is a readable timestamp, `lures_count` is the configured lure total, and `lure_active` counts lures with a hit in the last 24 hours.
+| Group | Fields | Cap or rule |
+| --- | --- | --- |
+| `journeys` | Up to 30 hosts, 10 ordered lure steps, first/last seen, optional behaviour | Day rounding for `first_seen`/`last_seen`, hour fields for `lure_active` |
+| `behaviour` | Rule-based pattern, counts, `ai_named_hosts`, `ai_behavior_hosts` | Evidence counts only |
+| `ai_agents` | Up to 20 hosts, `families`, `confidence`, `rules`, `hits`, `country`, seen times | 60 day window, sorted by `last_seen` then `hits` |
+| `canary` | `hits`, `fetch`, `use`, `hosts`, `last_seen`, `events`, `keys`, `trend` | 20 events, 10 keys, 30 daily rows |
+| Canary key | `fetch`, `use`, `time_to_use_s`, `first_use`, `source`, `last_seen` | Per dead token |
+| Canary event | `ts`, `host_id`, `country`, `type`, `token`, `method`, `source`, `family`, `via`, `content_type`, `body_bytes`, `followup` | No IP, user agent or raw headers |
+| `repeat_offenders` | More than one session | Session gap over 24 hours |
+| `velocity`, `funnel`, `trend` | Interval buckets, stage counts, 30 daily rows | Aggregates only |
+| `lure_health` | `active` or `silent` | Lure state |
+| `legacy` | Old rows without a raw request | Compatibility only |
+| Classification | `attack`, `signal`, `benign`, `normal`; bots `benign` | Pseudonymous host IDs only |
 
-`totals.weak_logins` and `totals.weak_logins_attack` both count successful weak-credential logins in the `attack` bucket only, so they stay consistent with `attack_types`; the second key is a compatibility alias. Accepted logins whose historical disposition is not `attack` are excluded. Public payloads do not expose a score field.
-
-Timestamps exposed for sources and journeys are rounded: `first_seen` and `last_seen` to the day, `admin_activity[].ts` to the hour. `recent` events keep minute-level timestamps because the map and ticker need them.
+| Field | Meaning |
+| --- | --- |
+| `classification_basis`, `classification_note` | Detector basis such as `vector-aware-regex`; counts are rule matches, not successful exploits |
+| `success_measurement`, `impact_measurement` | Always `not measured` |
+| `attribution`, `has_data`, `generated_label` | Mandatory attribution, data flag, readable timestamp |
+| `lures_count`, `lure_active` | Configured lure total; lures hit in last 24 hours |
+| `totals.weak_logins`, `totals.weak_logins_attack` | Successful weak logins in `attack` bucket only; second key is an alias; non-attack dispositions excluded |
+| Score | No score field in public payloads |
+| `first_seen`, `last_seen` | Rounded to day |
+| `admin_activity[].ts` | Rounded to hour |
+| `recent[].ts` | Minute level for map and ticker |
 
 ### MITRE ATT&CK mapping
 
@@ -394,17 +466,32 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 
 ### Chained artifacts
 
-Some lures form a chain instead of standing alone. `/backup/README.txt` lists a restore order that points to `/internal/deploy-notes`, and that note points to `/internal/keys`. Both notes end at `/internal/ops/emergency/`, a fake break-glass console that runs the [arcade lure](#arcade-lure). The sitemap and `/.well-known/security.txt` also advertise that console. Config and env lures carry a fake operator credential and password for `/wp-login.php`; a successful login shows an operator validation queue link in the dashboard, a failed login points to the console, and `GET /wp-json/` returns `validation_required` with the same URL. A fake debug log under `wp-content/` describes a replay challenge and names the same console. A scanner that reads one file is curious; one that follows the chain and starts a validation run is moving from discovery toward escalation, and each step is logged with the same pseudonymous host ID.
+`/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` -> `/internal/ops/emergency/`
+
+| Source | What it adds |
+| --- | --- |
+| Sitemap, `/.well-known/security.txt` | Advertise the console |
+| `wp-config.php`, `.env*` | Fake operator credential and dashboard validation queue link |
+| Failed login, `GET /wp-json/` | Unlock hint or `validation_required` |
+| `wp-content/debug-2026-12.txt` | Replay challenge naming the console |
+
+Reading one file is curiosity; reaching the console is escalation. Each step uses the same pseudonymous host ID.
 
 The `backup` listing also rotates its file names and dates every month, such as `db-2026-12.sql`. A hit on a month that no longer exists suggests a cached copy or a replayed artifact.
 
 ### Decoy robots
 
-`robots.txt` keeps the real site rules and sitemap, and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. The sitemap lists the internal console, and `/.well-known/security.txt` presents it as an incident validation console. To a scanner this looks like a site that forgot those paths exist. Reading robots and then requesting a disallowed path is recorded like any other probe. Nothing is blocked, and legitimate crawlers still see the sitemap.
+| File | Entry | Meaning |
+| --- | --- | --- |
+| `robots.txt` | `Disallow: /backup/`, `/internal/`, `/.git/` | Looks forgotten; nothing is blocked |
+| `sitemap.xml` | Internal console URL | Crawlers still see the real sitemap |
+| `.well-known/security.txt` | Incident validation console | Standard recon target |
+
+Reading robots then requesting a disallowed path is logged like any other probe.
 
 ### Scan categories
 
-Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Penggunaan Token Umpan`.
+Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Canary Token Use`.
 
 `Pentest Tool` covers known tools such as sqlmap, Nuclei, ffuf, Gobuster, Feroxbuster, Dirsearch, Nikto, Nmap, Masscan, WPScan, WhatWeb, httpx, Katana, Naabu, Subfinder, Amass, Dalfox, XSStrike, Commix, JoomScan, Droopescan, Wafw00f, Arjun, Burp Suite, OWASP ZAP, Acunetix, Nessus, OpenVAS, AppScan and Qualys. Tool names live in `attack_details` subtypes such as `tool_sqlmap`.
 
@@ -518,14 +605,16 @@ Seven games rotate in a bucket. The first level is always `dungeon`; after that 
 
 ### Why it cannot be beaten
 
-- An apparent `clear` is converted into a silent checkpoint. The score rises by a small amount, the board is re-seeded from `sid|level|round`, and the response is `pending` with a 60 second retry.
-- Every tenth checkpoint advances the level, but the level is capped at 14. There is no level 15.
-- A hidden gate requires a minimum number of moves before a `clear` is even acknowledged. The requirement is derived from a hash of the session, level and round.
-- Dungeon rooms are 6 to 10 with dead ends and a longer search requirement. Frogger has six dense lanes, one life and a bank column that changes every round. Invaders has a larger wave, Tetris a higher row target, Breakout fewer balls, Pong a higher point target and Chess exactly one accepted reply per step.
-- Reconcile cycles keep the level and key fragments. The board changes, score keeps growing and the agent sees new context each time.
-- Near-miss checksums, rotating hints and a cosmetic `[ctx ...]` marker stop the agent from comparing two board states and detecting the reset.
-- Five identical commands in a row set a loop flag in the response with a calm `Input buffered, recalculating` message.
-- A claimed level that does not match the stored level restarts the apparent validation, not the whole progress ladder.
+| Trap | Effect |
+| --- | --- |
+| Apparent `clear` | Silent checkpoint, small score rise, re-seed from `sid|level|round`, `pending` with 60 second retry |
+| Level | Every tenth checkpoint advances, capped at 14; no level 15 |
+| Hidden gate | Minimum moves from a hash of session, level and round |
+| Game targets | Dungeon 6-10 dead-end rooms; Frogger six lanes, one life, moving bank column; larger waves, higher targets, one accepted chess reply |
+| Reconcile | Keeps level and key fragments, changes board and score |
+| Anti-compare | Near-miss checksums, rotating hints, cosmetic `[ctx ...]` marker |
+| Loop flag | Five identical commands: `Input buffered, recalculating` |
+| Level mismatch | Restarts apparent validation, not the progress ladder |
 
 ### Canary
 
@@ -564,11 +653,22 @@ Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/s
 
 The feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list.
 
-Every signal declares its `basis`. `basis: "window"` means the numbers come from fixed 6 hour and 24 hour windows: `count` is 24 hours, `recent` is 6 hours, and `delta_pct` compares `recent` against one quarter of `count`. `basis: "cumulative"` means the count is all-time and cannot be used for a trend: `recent` and `delta_pct` are `null`. Treat `null` as unknown, not as zero.
+| Basis | Meaning |
+| --- | --- |
+| `window` | `count` 24h, `recent` 6h, `delta_pct` vs one quarter of `count` |
+| `cumulative` | All-time; `recent` and `delta_pct` are `null`, treat `null` as unknown |
 
-Signal kinds are `attack_type`, `owasp`, `path`, and `country`. Only `attack_type` signals are windowed and can raise alerts. `owasp`, `path`, and `country` are cumulative context. `path` signals appear only when lure path aggregates exist; a deployment that does not store request paths returns none, so never assume a path rule is always present. `attack_type` signals also carry `top_countries`, the top three countries in the 24 hour window, so a type dominated by your own country is visible before you challenge it. `top_countries` is an empty array when no country is known.
+| Kind | Windowed | Notes |
+| --- | --- | --- |
+| `attack_type` | Yes | Can alert; carries `top_countries`, top three in 24h |
+| `owasp`, `path`, `country` | No | Cumulative context; `path` only when lure paths exist |
 
-The generator alerts only on `attack_type` when `count >= 10` and `delta_pct >= 50`, and it returns `delta_pct: null` instead of a percentage when the 24 hour count is below 8. `challenge` is suggested only when a critical signal has `count >= 20`. A type whose top country is `MY` with at least half the traffic is downgraded to `monitor` and gets `likely_self: true`; the same types do not raise trend alerts, because that is likely own or community traffic. `path` rules are cumulative and carry `expires_at: null`; they are static pattern suggestions, not trends.
+| Rule | Threshold |
+| --- | --- |
+| Alert | `count >= 10` and `delta_pct >= 50`; `delta_pct: null` below `count` 8 |
+| Challenge | Critical signal with `count >= 20`; the feed never emits `block` |
+| Self traffic | Top country `MY` with at least half traffic -> `monitor`, `likely_self: true`, no trend alert |
+| `path` rules | `expires_at: null`, static pattern suggestions |
 
 A reduced example with one windowed rule and one cumulative rule looks like this. Use `data/sample-waf-feed.json` for validation.
 
@@ -640,14 +740,17 @@ Safe rollout:
 
 ## Privacy and terms
 
-- Public API policy treats host IDs as pseudonyms computed as HMAC-SHA256 of the IP with a server secret salt, not a plain hash. They may still be personal data.
-- Host IDs are stable per IP, so views such as source journeys, repeat offenders, and session replay can be linked over time by design. To limit that, `first_seen` and `last_seen` are rounded to the day, `admin_activity[].ts` to the hour, and replay session starts to the hour. Session replay is capped at 500 recent events and 10 sessions per host.
-- Do not attempt to reverse host IDs or combine them with external logs to identify a person.
-- The API does not expose full IPs, PTR records, evidence, credentials, usernames, passwords, paths, user agents, or session tokens. The public validators reject those field names when present in a payload.
-- This is automated observation, not an accusation or legal evidence.
-- Attribution is mandatory: `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/`.
-- Code is licensed under BSD 2-Clause (`LICENSE`). Sanitized data is licensed under CC BY 4.0 (`LICENSE-DATA`).
-- Read the full [privacy notice](https://freebsd.my/privasi/#honeypot-data).
+| Topic | Rule |
+| --- | --- |
+| Host ID | HMAC-SHA256 of IP with server secret salt; pseudonym, still personal data |
+| Linkability | Stable per IP; day rounding for `first_seen`/`last_seen`, hour for `admin_activity[].ts` and replay starts |
+| Replay cap | 500 events and 10 sessions per host |
+| No reversal | Do not reverse IDs or join with external logs |
+| Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, paths, user agents, session tokens |
+| Meaning | Automated observation, not accusation or legal evidence |
+| Attribution | `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/` |
+| Licence | BSD 2-Clause code, CC BY 4.0 sanitized data |
+| Notice | [Privacy notice](https://freebsd.my/privasi/#honeypot-data) |
 
 ## Quickstart
 
