@@ -812,6 +812,12 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.8.2] - 22/12/2026
+
+- Stop exposing `admin_activity[].ts_raw` in the public API and snapshots. Exact timestamp sorting now happens server side before timestamps are rounded to the hour.
+- Allow `source_concentration`, `checks.top_source_share`, `canary.trend`, and short canary token IDs in the public schema.
+- Refresh `data/sample-api.json` and `data/sample-waf-feed.json` from the live snapshot.
+
 ### [0.8.1] - 21/12/2026
 
 - Add credential and password lures for the fake `/wp-admin/` dashboard, with unlock hints on failed login and a validation hint on `401` from `/wp-json/`.

@@ -54,6 +54,7 @@
         'data_age_seconds',
         'stale',
         'checks',
+        'source_concentration',
         'country_coverage',
         'owasp_coverage',
         'behaviour',
@@ -84,7 +85,8 @@
 
     var TOTALS_KEYS = ['hits', 'unique_sources', 'weak_logins', 'weak_logins_attack', 'panel_access', 'attack_sources', 'attack_hits', 'signal_hits', 'benign_hits', 'legacy_hits', 'normal_hits'];
     var LEDGER_KEYS = ['attack', 'signal', 'benign', 'legacy', 'normal'];
-    var CHECK_KEYS = ['attack_details_cover_attack_types', 'coverage_consistent', 'legacy_zero', 'weak_logins_match'];
+    var CHECK_KEYS = ['attack_details_cover_attack_types', 'coverage_consistent', 'legacy_zero', 'top_source_share', 'weak_logins_match'];
+    var SOURCE_CONCENTRATION_KEYS = ['top_host_id', 'top_share_pct'];
     var COVERAGE_KEYS = ['with_country', 'without_country'];
     var OWASP_COVERAGE_KEYS = ['with_owasp', 'without_owasp'];
     var TOP_ATTACK_KEYS = ['count', 'name'];
@@ -108,9 +110,10 @@
     var ATTCK_KEYS = ['basis', 'basis_note', 'hits', 'id', 'name', 'sources', 'variant'];
     var BEHAVIOUR_LABEL_KEYS = ['hits', 'hosts', 'name'];
     var AI_AGENT_KEYS = ['confidence', 'country', 'families', 'first_seen', 'hits', 'host_id', 'last_seen', 'rules'];
-    var CANARY_KEYS = ['events', 'fetch', 'hits', 'hosts', 'keys', 'last_seen', 'use'];
+    var CANARY_KEYS = ['events', 'fetch', 'hits', 'hosts', 'keys', 'last_seen', 'trend', 'use'];
     var CANARY_EVENT_KEYS = ['body_bytes', 'content_type', 'country', 'family', 'followup', 'host_id', 'method', 'source', 'token', 'ts', 'type', 'via'];
     var CANARY_TOKEN_KEYS = ['fetch', 'first_use', 'last_seen', 'source', 'time_to_use_s', 'token', 'use'];
+    var CANARY_TREND_KEYS = ['date', 'fetch', 'hits', 'use'];
     var LURE_KEYS = ['countries', 'critical', 'cve', 'first_seen', 'first_seen_hour', 'group', 'hits', 'key', 'label', 'last_seen', 'last_seen_hour', 'owasp', 'path', 'paths_public', 'product', 'recent', 'sources', 'top_attack', 'top_sources'];
 
     var OBJECT_FIELDS = [
@@ -125,6 +128,7 @@
         'attack_types',
         'attack_windows',
         'attack_details',
+        'source_concentration',
         'country_coverage',
         'owasp_coverage',
         'behaviour',
@@ -465,7 +469,8 @@
         walk(data, function (key, value, trail) {
             var lower = key.toLowerCase();
             var normalized = lower.replace(/[^a-z0-9]/g, '');
-            if (PRIVATE_FIELDS.indexOf(lower) !== -1 || PRIVATE_NORMALIZED[normalized]) {
+            var isCanaryToken = lower === 'token' && /^canary\.(events|keys)\[\d+\]\.token$/.test(trail);
+            if (!isCanaryToken && (PRIVATE_FIELDS.indexOf(lower) !== -1 || PRIVATE_NORMALIZED[normalized])) {
                 errors.push('private field exposed: ' + trail);
             }
             if (FORBIDDEN_KEYS.indexOf(lower) !== -1) {
@@ -625,6 +630,11 @@
         checkKeys(data.totals, TOTALS_KEYS, 'totals', errors);
         checkKeys(data.classification_ledger, LEDGER_KEYS, 'classification_ledger', errors);
         checkKeys(data.checks, CHECK_KEYS, 'checks', errors);
+        checkKeys(data.source_concentration, SOURCE_CONCENTRATION_KEYS, 'source_concentration', errors);
+        if (isObject(data.source_concentration) && isNumber(data.source_concentration.top_share_pct) &&
+            (data.source_concentration.top_share_pct < 0 || data.source_concentration.top_share_pct > 100)) {
+            errors.push('source_concentration.top_share_pct must be 0..100');
+        }
         checkKeys(data.country_coverage, COVERAGE_KEYS, 'country_coverage', errors);
         checkKeys(data.owasp_coverage, OWASP_COVERAGE_KEYS, 'owasp_coverage', errors);
         checkKeys(data.top_attack_type, TOP_ATTACK_KEYS, 'top_attack_type', errors);
@@ -634,6 +644,7 @@
         if (isObject(data.canary)) {
             checkItems(data.canary.events, CANARY_EVENT_KEYS, 'canary.events', errors);
             checkItems(data.canary.keys, CANARY_TOKEN_KEYS, 'canary.keys', errors);
+            checkItems(data.canary.trend, CANARY_TREND_KEYS, 'canary.trend', errors);
         }
         if (isObject(data.behaviour)) {
             checkKeys(data.behaviour.features, BEHAVIOUR_FEATURE_KEYS, 'behaviour.features', errors);
