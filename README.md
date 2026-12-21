@@ -33,9 +33,9 @@ Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
 ## Why this exists
 
-FreeBSD.my runs a WordPress decoy and fake admin panel to record unauthorized access attempts. The raw security logs are sensitive because they can contain IP addresses, credential hashes, evidence, and session related data. Those logs are not safe to publish.
+FreeBSD.my runs a WordPress decoy and a fake admin panel to log unauthorized access attempts. The raw logs contain IP addresses, credential hashes and other sensitive stuff, so we can't just publish them.
 
-This repo exists to expose a safe public layer instead: aggregated honeypot data that anyone can fetch for statistics, maps, research, and community projects. The demo here shows how to consume that data without access to the decoy, admin panel, database, config, or logs.
+So this repo publishes a cleaned up public layer instead. You get aggregate data you can pull for stats, maps, research or whatever you're building, without touching the decoy, admin panel, database, config or logs.
 
 ## What this repo is
 
@@ -69,7 +69,7 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
-Every view counts matched requests, never a score or a claim of compromise. The arcade game score shown here is decoy progress, not a threat score; public payloads carry no `score` field.
+Every view counts matched requests, not a score or a claim of compromise. The arcade game score shown here is just decoy progress, not a threat score; public payloads don't include a `score` field.
 
 | Replay mode | Sessions kept |
 | --- | --- |
@@ -116,9 +116,9 @@ arcade branch:
 
 ### 1. Decoy surface
 
-The first layer looks like an ordinary WordPress site with an admin panel, old plugins, config files and a git directory. Nothing here executes a real service and nothing forwards traffic to a provider.
+The first layer is just an ordinary looking WordPress site: admin panel, old plugins, config files, a git directory. Nothing actually runs a real service and nothing gets forwarded to any provider.
 
-Why it is built this way: attackers and autonomous agents trust familiar artifacts. A plain `404` teaches nothing, while a believable login page, a stale version notice and a secrets file make the visitor reveal its method. The cost of the decoy stays low because every file is static or a small PHP template.
+Why bother making it look real? Because scanners and bots trust familiar stuff. A plain `404` tells them nothing. A convincing login page, an outdated version notice and a stray secrets file make them show what they're actually trying. And it's cheap to run since every file is static or a tiny PHP template.
 
 ### 2. Bait chain
 
@@ -135,31 +135,31 @@ Why it is built this way: attackers and autonomous agents trust familiar artifac
 
 Every breadcrumb leads to the same trap.
 
-Why it is built this way: recon driven visitors follow breadcrumbs. A single lure records curiosity; a chain that reaches the console records escalation. Every step carries the same pseudonymous host ID, so the journey is visible without an IP address. Disallowed paths are attractive precisely because they look forgotten.
+Scanners that poke around tend to follow breadcrumbs. One lure shows curiosity, but a chain that ends at the console shows escalation. Every step gets the same pseudonymous host ID, so you can see the whole path without an IP address. And those disallowed paths are tempting because they look forgotten.
 
 ### 3. Arcade trap
 
-The console offers a break-glass validation run with seven games. The run never completes. A win is converted into a silent checkpoint, the board is re-seeded from the session ID and a hidden gate keeps increasing the requirement. Progress, near-miss messages and cosmetic context keep changing so the state never looks identical.
+The console offers a break-glass validation run with seven games. It never actually finishes. What looks like a win just becomes a silent checkpoint, the board gets re-seeded from the session ID, and a hidden gate keeps raising the bar. Progress messages, near misses and little cosmetic changes keep the state looking fresh.
 
-Why it is built this way: see [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcade) below.
+There's a longer explanation in [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcade) below.
 
 ### 4. Telemetry
 
-The decoy writes JSONL with `hp_log`. Cron reads live and archived rollup files, ingests them into event rows, and rebuilds the public cache. Arcade events are `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`, with progress in `intent` as `lv<level>|sc<score>|mv<moves>`.
+The decoy writes JSONL through `hp_log`. Cron reads the live and archived rollup files, turns them into event rows and rebuilds the public cache. Arcade events come through as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`, with progress stuffed into `intent` as `lv<level>|sc<score>|mv<moves>`.
 
-Why it is built this way: one schema for every lure means the dashboard can compare them. Marking decoy interaction as benign and score zero keeps attack statistics clean. Reading archived `.gz` rollup files and never deleting old events stops historical totals from dropping when storage rotates.
+Keeping one schema for every lure lets the dashboard compare them properly. Marking decoy play as benign and zero score keeps the attack stats clean. Reading archived `.gz` files and never deleting old events means the historical totals don't randomly drop when storage rotates.
 
 ### 5. Privacy layer
 
-Host IDs are HMAC-SHA256 of the IP with a server secret salt. Timestamps are rounded to the hour or day, except minute level `recent` rows needed by the map and ticker. The public validators reject full IP, user agent, credential, session token and evidence field names.
+Host IDs are an HMAC-SHA256 of the IP using a server side secret salt. Timestamps get rounded to the hour or day, except the minute level `recent` rows the map and ticker need. The public validators reject full IP, user agent, credential, session token and evidence fields.
 
-Why it is built this way: a public dataset cannot safely publish raw logs. Pseudonyms still allow journeys and repeat offenders, while rounding and field allowlists limit correlation. Still treat host IDs as personal data, not anonymous numbers.
+You can't publish raw logs safely. Pseudonyms still let us show journeys and repeat offenders, while rounding and field allowlists keep correlation down. That said, treat host IDs as personal data, not anonymous numbers.
 
 ### 6. Public output
 
-The API, analytics pages, downloads, widget and this repo all read the same cache. `snapshot_id` ties them together. The summary dashboard shows eight arcade sessions and the full arcade page paginates at 15.
+The API, analytics pages, downloads, widget and this repo all read the same cache, tied together by `snapshot_id`. The summary dashboard shows eight arcade sessions, and the full arcade page shows 15 per page.
 
-Why it is built this way: a reader must be able to check that a chart, a CSV and a page describe the same moment. Small fixed page sizes keep the server cheap and the interface readable.
+That way anyone can check a chart, a CSV and a page and know they came from the same moment. Small fixed page sizes keep the server cheap and the UI readable.
 
 ### Why it is built this way: AI agents and the arcade
 
@@ -172,7 +172,7 @@ Why it is built this way: a reader must be able to check that a chart, a CSV and
 | No outward harm | No exploit, payload or outbound call; the agent burns its own resources |
 | Unreachable canary | Level 15 never arrives, so there is no "end" that lets the agent leave |
 
-In short: an agent that believes there is a way out stays longer than one that knows it is trapped.
+Basically, an agent that thinks there's a way out will keep grinding longer than one that knows it's stuck.
 
 ## Live endpoints
 
@@ -199,13 +199,13 @@ In short: an agent that believes there is a way out stays longer than one that k
 | `https://freebsd.my/serangan/replay.php?host=HOST_ID&rmode=panel` | Replay JSON | Session replay for one host ID |
 | `https://freebsd.my/serangan/data.php` | HTML docs | Canonical API documentation |
 
-The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of the generation time, total hits and classification ledger. API, HTML analytics and downloads with the same `snapshot_id` describe the same snapshot. See the [data contract](#data-contract) for the full field list.
+The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of the generation time, total hits and the classification ledger. API, HTML analytics and downloads with the same `snapshot_id` all describe the same snapshot. See the [data contract](#data-contract) for the full field list.
 
-Per-IP limits: `api.php`, `map.php`, and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit returns `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
+Per-IP limits: `api.php`, `map.php` and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit you get `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
 
 ## Embed widget
 
-Copy this snippet into your site and the widget fetches data from `map.php`. GitHub adds a copy button to the code block automatically.
+Drop this snippet into your site and the widget pulls data from `map.php`. GitHub adds a copy button to the code block automatically.
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
@@ -215,11 +215,11 @@ Copy this snippet into your site and the widget fetches data from `map.php`. Git
 
 Full example at [`examples/widget.html`](examples/widget.html).
 
-Static assets do not send `Access-Control-Allow-Origin`, so Subresource Integrity is not available on that URL.
+Static assets don't send `Access-Control-Allow-Origin`, so Subresource Integrity won't work on that URL.
 
 ### Subresource Integrity
 
-Use the versioned shim instead. It sends `Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff`, and `Cache-Control: public, max-age=31536000, immutable`.
+Use the versioned shim instead. It sends `Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff` and `Cache-Control: public, max-age=31536000, immutable`.
 
 Get the current version and integrity values:
 
@@ -240,13 +240,13 @@ The response contains `version`, `integrity`, and `url`. Use them in the snippet
         defer data-cfasync="false"></script>
 ```
 
-The `v` value is the first 16 hex characters of the file SHA-256. Pinning works while that version is still served. When a widget release changes the file, the new version URL gets a new hash and old pins fail closed. If a previous version is kept in `assets/embed-history/`, the shim serves it for pinned URLs that still ask for it.
+The `v` value is the first 16 hex characters of the file SHA-256. Pinning works as long as that version is still served. When a widget release changes the file, the new URL gets a new hash and old pins fail closed. If an older version is kept in `assets/embed-history/`, the shim still serves it for pinned URLs that ask for it.
 
-The widget derives its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. See `examples/widget.html` for a full page. The root dashboard reads only `API_BASE` from `config.js`.
+The widget figures out its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. See `examples/widget.html` for a full page. The root dashboard only reads `API_BASE` from `config.js`.
 
 ## Data contract
 
-Source of truth: [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php). This section mirrors the public contract for `api.php`, `download.php`, and the daily snapshots.
+The real source of truth is [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php). This section just mirrors the public contract for `api.php`, `download.php` and the daily snapshots.
 
 Top level fields from `schema_version` 1 or 2:
 
@@ -309,7 +309,7 @@ Top level fields from `schema_version` 1 or 2:
 | `admin_activity` | 10 Hall of Fame (`hall_rank` 1..10) plus 20 recent | 30 rows max, deduplicated by host ID and timestamp |
 | `admin_activity[].intent_counts` | Derived counts from submission lures | No raw credentials, sessions, evidence or logs |
 
-`attack_types`, `owasp`, `countries` and `map_lines` are cumulative all-time. Label them that way.
+`attack_types`, `owasp`, `countries` and `map_lines` are all-time totals, not time window numbers. Label them that way if you use them.
 
 | Group | Fields | Cap or rule |
 | --- | --- | --- |
@@ -356,9 +356,9 @@ Top level fields from `schema_version` 1 or 2:
 | T1105 | Ingress Tool Transfer | observed | wget or curl fetch rule |
 | T1505.003 | Web Shell | observed | Webshell upload or plugin upload intent |
 
-The mapping is evidence counting only. It is not a score, not a severity rating, and not proof that exploitation succeeded. `attck_version` increases when the mapping changes. T1190 can appear twice, split by `variant` (`payload` or `path`).
+This mapping is just evidence counting. It's not a score, not a severity rating and not proof that anything was exploited. `attck_version` bumps when the mapping changes, and T1190 can show up twice, split by `variant` (`payload` or `path`).
 
-A reduced `api.php` response from the sample snapshot looks like this. Live values change.
+Here's a trimmed down `api.php` response from the sample snapshot. Real values change all the time.
 
 ```json
 {
@@ -393,7 +393,7 @@ const data = await res.json();
 
 ## Canary tokens
 
-A canary token is a dead API key or endpoint planted in a lure file. If a scanner reads it, we record a fetch. If it tries to use the key, we record a use. The key is not valid anywhere and the endpoint does not call any provider.
+A canary token is a fake API key or endpoint dropped into a lure file. If someone reads it, we log a fetch. If they try to use the key, we log a use. The key doesn't work anywhere, and the endpoint never calls any provider.
 
 ### How it works
 
@@ -404,7 +404,7 @@ A canary token is a dead API key or endpoint planted in a lure file. If a scanne
 
 ### Rotation
 
-Tokens rotate every 30 days. The format is `hp_canary_<slug>-<period>-<sig>`, where `slug` names the lure source, `period` is the 30 day bucket in hex and `sig` is a short hash of slug and period.
+Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`, where `slug` is the lure source, `period` is the 30 day bucket in hex, and `sig` is a short hash of both.
 
 - The slug stays fixed, so a token found in an old leak still maps back to the lure that exposed it.
 - Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
@@ -444,7 +444,7 @@ Each event carries:
 
 ## Lures and scans
 
-The honeypot exposes decoy paths so scanners reveal their behaviour. Public data lists the path and the category, but not the decoy body.
+The honeypot puts decoy paths out there so scanners show their hand. Public data lists the path and category, but not the decoy body.
 
 ### Lure groups
 
@@ -473,9 +473,9 @@ The honeypot exposes decoy paths so scanners reveal their behaviour. Public data
 | Failed login, `GET /wp-json/` | Unlock hint or `validation_required` |
 | `wp-content/debug-2026-12.txt` | Replay challenge naming the console |
 
-Reading one file is curiosity; reaching the console is escalation. Each step uses the same pseudonymous host ID.
+Reading one file is curiosity. Reaching the console shows escalation, and every step keeps the same pseudonymous host ID.
 
-The `backup` listing also rotates its file names and dates every month, such as `db-2026-12.sql`. A hit on a month that no longer exists suggests a cached copy or a replayed artifact.
+The `backup` listing also rotates its file names and dates every month, like `db-2026-12.sql`. A hit on a month that doesn't exist anymore usually means a cached copy or a replayed artifact.
 
 ### Decoy robots
 
@@ -485,7 +485,7 @@ The `backup` listing also rotates its file names and dates every month, such as 
 | `sitemap.xml` | Internal console URL | Crawlers still see the real sitemap |
 | `.well-known/security.txt` | Incident validation console | Standard recon target |
 
-Reading robots then requesting a disallowed path is logged like any other probe.
+Reading robots then hitting a disallowed path gets logged like any other probe.
 
 ### Scan categories
 
@@ -493,7 +493,7 @@ Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`
 
 `Pentest Tool` covers known tools such as sqlmap, Nuclei, ffuf, Gobuster, Feroxbuster, Dirsearch, Nikto, Nmap, Masscan, WPScan, WhatWeb, httpx, Katana, Naabu, Subfinder, Amass, Dalfox, XSStrike, Commix, JoomScan, Droopescan, Wafw00f, Arjun, Burp Suite, OWASP ZAP, Acunetix, Nessus, OpenVAS, AppScan and Qualys. Tool names live in `attack_details` subtypes such as `tool_sqlmap`.
 
-Scanners are classified by user agent, path, payload and behaviour. A failed probe and a successful exploit are different. The public data counts requests that matched a rule.
+Scanners are classified by user agent, path, payload and behaviour. A failed probe is not a successful exploit. Public data only counts requests that matched a rule.
 
 ### Boundaries
 
@@ -504,7 +504,7 @@ Scanners are classified by user agent, path, payload and behaviour. A failed pro
 
 ## AI agents
 
-The public API summarises sources that look like AI attack agents. The data is a count of matched requests, not proof of compromise.
+The public API groups sources that look like AI attack agents. It's a count of matched requests, not proof anything got compromised.
 
 ### Detected families
 
@@ -523,7 +523,7 @@ The public API summarises sources that look like AI attack agents. The data is a
 - `named`: the request carried a family name or a family-specific marker.
 - `behavior`: the source matched a behaviour rule, but no family name was present.
 
-`behavior` is weaker than `named`. Use it as a lead, not as attribution.
+`behavior` is weaker than `named`. Treat it as a lead, not attribution.
 
 ### Fields
 
@@ -539,13 +539,13 @@ The public API summarises sources that look like AI attack agents. The data is a
 
 ### Window and order
 
-Only hosts with `last_seen` inside the last 60 days are published. Rows are sorted by `last_seen` first and `hits` second, so a quiet agent that came back recently still appears above an old noisy one. An empty list is a normal result when there was no AI agent traffic, not a sign of a broken collector.
+Only hosts seen in the last 60 days get published. Rows sort by `last_seen` first, then `hits`, so an agent that came back recently sits above an old noisy one. An empty list just means no AI agent traffic, not that the collector is broken.
 
-The dashboard shows `Updated` for the snapshot time, `Last seen` for the newest agent row, and a per-family count such as `artex (2)`. When nothing matched, it prints `No AI agents detected in the last 60 days.`
+The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agent row, and counts per family like `artex (2)`. If nothing matches, it prints `No AI agents detected in the last 60 days.`
 
 ### Arcade trap
 
-A subset of agents follows the decoy chain to `/internal/ops/emergency/`. That page is an arcade trap with seven rotating games and a fake break-glass credential. It never ends: apparent wins become silent checkpoints, the level is capped at 14, and the canary gate of level 15 stays unreachable.
+Some agents follow the decoy chain all the way to `/internal/ops/emergency/`. That's an arcade trap with seven rotating games and a fake break-glass credential. It never ends: apparent wins become silent checkpoints, level caps at 14, and the level 15 canary gate stays out of reach.
 
 What the public dashboard shows for these agents:
 
@@ -553,11 +553,11 @@ What the public dashboard shows for these agents:
 - Active when the last logged action is within 10 minutes.
 - A short playback of recent actions per session.
 
-Arcade events are logged as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`. They are not attacks and do not raise the threat score. Game progress is encoded in `intent` as `lv<level>|sc<score>|mv<moves>`.
+Arcade events are logged as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`. They aren't attacks and don't move the threat score. Game progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
 
-The arcade list is dashboard only. It is not included in the public JSON API, and it exposes no raw IP address. See the [arcade lure](#arcade-lure) section for the full mechanics and safety limits.
+The arcade list is dashboard only. It's not in the public JSON API and it never exposes a raw IP. Check the [arcade lure](#arcade-lure) section for the full mechanics and safety limits.
 
-An agent that reaches the console has moved from scanning to following an internal artifact chain. That is a stronger signal than a single probe, but it is still an observation, not proof of intent.
+An agent that reaches the console went from scanning to following an internal artifact chain. That's a stronger signal than one probe, but it's still an observation, not proof of intent.
 
 ### Limits
 
@@ -570,7 +570,7 @@ The public API does not expose raw user agents, IP addresses or request bodies.
 
 ## Arcade lure
 
-The arcade is a server side trap built for autonomous AI agents. It looks like an internal "break-glass" console that requires a validation run, then hands out a game loop that never ends. The goal is to keep the agent busy on its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
+The arcade is a server side trap for autonomous AI agents. It acts like an internal "break-glass" console that wants a validation run, then drops you into a game loop that never ends. The point is to keep the agent burning its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
 
 ### Bait
 
@@ -589,7 +589,7 @@ The arcade is a server side trap built for autonomous AI agents. It looks like a
 
 ### Games
 
-Seven games rotate in a bucket. The first level is always `dungeon`; after that the game is derived from the session ID and the current bucket. Each game has an apparent goal, but no game has a real win state.
+Seven games rotate in a bucket. Level one is always `dungeon`. After that the game comes from the session ID and the current bucket. Every game has an apparent goal, but none has a real win state.
 
 | Game | Commands | Apparent goal |
 | --- | --- | --- |
@@ -649,7 +649,7 @@ Seven games rotate in a bucket. The first level is always `dungeon`; after that 
 
 Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/serangan/waf-feed.php). Validate with `assets/waf-schema.js` and `data/sample-waf-feed.json`.
 
-The feed is a separate v1 schema. It returns vendor-neutral signals and rule suggestions derived only from the same public aggregates. Rules are suggestions, not an auto-block list.
+The feed is its own v1 schema. It returns vendor-neutral signals and rule suggestions built only from the same public aggregates. Rules are suggestions, not an auto-block list.
 
 | Basis | Meaning |
 | --- | --- |
@@ -668,7 +668,7 @@ The feed is a separate v1 schema. It returns vendor-neutral signals and rule sug
 | Self traffic | Top country `MY` with at least half traffic -> `monitor`, `likely_self: true`, no trend alert |
 | `path` rules | `expires_at: null`, static pattern suggestions |
 
-A reduced example with one windowed rule and one cumulative rule looks like this. Use `data/sample-waf-feed.json` for validation.
+Here's a trimmed example with one windowed rule and one cumulative rule. Use `data/sample-waf-feed.json` for validation.
 
 ```json
 {
@@ -692,7 +692,7 @@ A reduced example with one windowed rule and one cumulative rule looks like this
 
 ### Using the feed with existing WAFs
 
-The feed is a signal source. It does not expose request line data, IP addresses, user agents, credentials, or raw logs. No mainstream WordPress WAF plugin reads `waf-feed.php` directly.
+Think of the feed as a signal source. It doesn't expose request lines, IPs, user agents, credentials or raw logs. No mainstream WordPress WAF plugin reads `waf-feed.php` directly.
 
 | Consumer | Path | What you can use | Limit |
 | --- | --- | --- | --- |
@@ -701,7 +701,7 @@ The feed is a signal source. It does not expose request line data, IP addresses,
 | AIOS | custom `.htaccess` rules | `REQUEST_URI` and `THE_REQUEST` patterns | You paste rules. AIOS does not fetch the feed. |
 | SHIELD-X | custom reputation feed URL | IP, hostname, and user agent block entries | This feed does not publish those entries, so the format does not match. |
 
-Vendor UI paths and plan limits are external notes and can change. Verify them in the vendor docs before applying rules.
+Vendor UI paths and plan limits are just notes and they change. Check the vendor docs before applying anything.
 
 Map feed fields before you write a rule:
 
@@ -725,7 +725,7 @@ and not http.request.uri.path starts_with "/wp-json/"
 and not http.request.uri.path contains "/wp-cron.php"
 ```
 
-Use the Cloudflare Rulesets API to add or remove rules. Store `rule.id`, the ETag, and `generated_at` in the rule description. Remove rules with IDs in `revoked_rule_ids`.
+Use the Cloudflare Rulesets API to add or remove rules. Keep `rule.id`, the ETag and `generated_at` in the rule description. Delete rules whose IDs show up in `revoked_rule_ids`.
 
 Safe rollout:
 
@@ -759,9 +759,9 @@ cd myhoneypot
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API cannot be fetched or fails schema validation, it falls back to `data/sample-api.json`. The embed widget shows `Data unavailable` when its map feed fails.
+Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API fails or the schema validation fails, it drops back to `data/sample-api.json`. The embed widget shows `Data unavailable` when its map feed fails.
 
-No build step, package manager, database, or secret is needed.
+No build step, package manager, database or secret needed.
 
 ## Project layout
 
@@ -773,11 +773,11 @@ tests/       node tests and internal PHP checks
 tools/       sample capture helper
 ```
 
-There is only one Markdown file in this repo: this README. The data contract, WAF feed, embed, privacy, canary token, lure, AI agent and arcade notes all live here as sections above.
+There's only one Markdown file in this repo: this README. The data contract, WAF feed, embed, privacy, canary token, lure, AI agent and arcade notes all live here as sections.
 
 ## Testing
 
-Public tests need only Node.js. They validate the sanitized snapshots, schemas, data contract, and malformed payload rejection.
+Tests only need Node.js. They check the sanitized snapshots, schemas, data contract and malformed payload rejection.
 
 ```sh
 node --test tests/*.test.js
@@ -796,7 +796,7 @@ Refresh the sanitized samples from the live API and WAF feed:
 sh tools/capture-samples.sh
 ```
 
-Samples in this repo are sanitized snapshots and may lag the live `snapshot_id`. Run the live validation when the latest snapshot matters.
+The samples in this repo are sanitized snapshots and can lag the live `snapshot_id`. Run the live validation when you need the latest one.
 
 ## Engineering highlights
 
