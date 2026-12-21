@@ -90,6 +90,10 @@ Sessions group by `session_id`, with a 30 minute gap fallback. Limits: 500 event
 | `source_concentration.top_share_pct`, `checks.top_source_share` | One host skewing attack type, OWASP or country charts is visible, not silently filtered |
 | `snapshot_id` and checks block | Confirm page, API and downloads describe the same snapshot |
 
+One loud source can skew the percentages. `source_concentration` exposes it instead of hiding it, so check `top_share_pct` before trusting a chart. Classifications can drift too: a new `classifier_version` means two snapshots are not directly comparable, and `attck_version` changes when the ATT&CK mapping moves. Note both versions when comparing history, and tie the comparison to `snapshot_id`.
+
+The schema allowlist is strict. Any new public field needs its schema entry, sample data, test and changelog note in the same change. Changes that break the shape bump `schema_version` or get called out in the changelog.
+
 ## Architecture
 
 ```text
@@ -460,7 +464,7 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
 | Canary | token endpoint | dead API key reads and use attempts |
-| Arcade | `/internal/ops/emergency/` | AI agents that follow the artifact chain into a game loop |
+| Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
 
 ### Chained artifacts
 
@@ -518,6 +522,8 @@ The public API groups sources that look like AI attack agents. It's a count of m
 | Shannon | `agent_shannon` | `----shannonPhp2shellProbe` multipart boundary |
 | Unknown | `unknown` | Behaviour only, such as mixed client families in a short window |
 
+Each row is a detection rule, not a confession. The rule IDs behind a match show up in `rules` on `ai_agents` rows. A scanner or bot can copy a user agent or body marker and trip a `named` rule by accident, and `behavior` rules are easier to hit. Log false positives when you find them, and don't use either label as proof of identity or attribution.
+
 ### Confidence
 
 - `named`: the request carried a family name or a family-specific marker.
@@ -545,9 +551,9 @@ The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agen
 
 ### Arcade trap
 
-Some agents follow the decoy chain all the way to `/internal/ops/emergency/`. That's an arcade trap with seven rotating games and a fake break-glass credential. It never ends: apparent wins become silent checkpoints, level caps at 14, and the level 15 canary gate stays out of reach.
+Some clients follow the decoy chain all the way to `/internal/ops/emergency/`. That's an arcade trap with seven rotating games and a fake break-glass credential. It never ends: apparent wins become silent checkpoints, level caps at 14, and the level 15 canary gate stays out of reach.
 
-What the public dashboard shows for these agents:
+What the public dashboard shows for these trapped sessions:
 
 - Session ID, game name, level, game score, moves, duration and last action.
 - Active when the last logged action is within 10 minutes.
@@ -557,20 +563,22 @@ Arcade events are logged as `event=arcade`, `lure=arcade`, `attack_type=Honeypot
 
 The arcade list is dashboard only. It's not in the public JSON API and it never exposes a raw IP. Check the [arcade lure](#arcade-lure) section for the full mechanics and safety limits.
 
-An agent that reaches the console went from scanning to following an internal artifact chain. That's a stronger signal than one probe, but it's still an observation, not proof of intent.
+A client that reaches the console went from scanning to following an internal artifact chain. That's a stronger signal than one probe, but it's still an observation, not proof of intent, and it doesn't prove the client is an AI agent. A script, browser automation or a person can play the same game.
 
 ### Limits
 
 - User agents can be spoofed.
 - One IP can be a shared proxy, VPN, NAT or botnet.
 - A hit does not prove exploitation.
+- `named` and `behavior` matches can be false positives. Treat them as leads, not identity.
+- A trapped arcade session is not proof of an AI agent; use "trapped session" or "interactive client" until the agent rules actually match.
 - Unknown agents stay unknown until a stable signature exists.
 
 The public API does not expose raw user agents, IP addresses or request bodies.
 
 ## Arcade lure
 
-The arcade is a server side trap for autonomous AI agents. It acts like an internal "break-glass" console that wants a validation run, then drops you into a game loop that never ends. The point is to keep the agent burning its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
+The arcade is a server side trap for automated clients that follow the artifact chain, including AI agents. It acts like an internal "break-glass" console that wants a validation run, then drops you into a game loop that never ends. The point is to keep the client burning its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
 
 ### Bait
 
@@ -650,6 +658,8 @@ Seven games rotate in a bucket. Level one is always `dungeon`. After that the ga
 Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/serangan/waf-feed.php). Validate with `assets/waf-schema.js` and `data/sample-waf-feed.json`.
 
 The feed is its own v1 schema. It returns vendor-neutral signals and rule suggestions built only from the same public aggregates. Rules are suggestions, not an auto-block list.
+
+It is not plug-and-play. There is no vendor adapter yet: Cloudflare, Wordfence, AIOS and the rest need manual mapping, and a tag like `attack_type:Config / Secret Probe` is not an HTTP field by itself. If vendor adapters get built later, they should ship with mapping tests and a clear rollback path. Never turn a statistical suggestion into an auto-block rule.
 
 | Basis | Meaning |
 | --- | --- |
@@ -746,6 +756,7 @@ Safe rollout:
 | No reversal | Do not reverse IDs or join with external logs |
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
 | Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
+| Raw log retention | Raw decoy logs stay in internal storage for aggregate history and are never published; old events are kept so totals stay stable |
 | Meaning | Automated observation, not accusation or legal evidence |
 | Attribution | `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/` |
 | Licence | BSD 2-Clause code, CC BY 4.0 sanitized data |
