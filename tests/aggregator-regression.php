@@ -7,8 +7,8 @@ if ($root === '' || !is_dir($root)) {
     exit(1);
 }
 
-require_once $root . '/wp-admin/inc/bootstrap.php';
-require_once $root . '/wp-admin/inc/public-data.php';
+require_once $root . '/kijang/inc/bootstrap.php';
+require_once $root . '/kijang/inc/public-data.php';
 
 function hp_assert_true(bool $ok, string $message): void
 {

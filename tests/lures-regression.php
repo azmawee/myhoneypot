@@ -15,7 +15,8 @@ function hp_assert_true(bool $ok, string $message): void
     }
 }
 
-$lures = require $root . '/wp-admin/inc/lures.php';
+require_once $root . '/kijang/inc/canary-token.php';
+$lures = require $root . '/kijang/inc/lures.php';
 $expected = [
     'malware-loader' => '/wp-content/uploads/2026/11/loader.php',
     'malware-thumb' => '/wp-content/uploads/2026/11/thumb.php',

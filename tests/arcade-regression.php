@@ -34,7 +34,7 @@ $storage = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hp-arcade-' . bin2hex(ran
 mkdir($storage . '/logs', 0777, true);
 putenv('HP_STORAGE=' . $storage);
 
-require_once $root . '/wp-admin/inc/bootstrap.php';
+require_once $root . '/kijang/inc/bootstrap.php';
 require_once $root . '/kijang/inc/public-data.php';
 require_once $root . '/kijang/inc/arcade/engine.php';
 
