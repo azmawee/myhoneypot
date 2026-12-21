@@ -1,6 +1,6 @@
 # myhoneypot
 
-[Page serangan](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php) - [Kisah Honeypot](https://freebsd.my/serangan/dari-404-ke-honeypot/)
+[Attack dashboard](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php) - [Honeypot story](https://freebsd.my/serangan/dari-404-ke-honeypot/)
 
 Live demo: [dashboard](https://freebsd.my/serangan/) - [API](https://freebsd.my/serangan/api.php)
 
@@ -14,11 +14,11 @@ Public data explorer for the FreeBSD.my honeypot in Malaysia.
 - [What the dashboard shows](#what-the-dashboard-shows)
 - [Data quality](#data-quality)
 - [Architecture](#architecture)
-- [How the honeypot works (kenapa dibuat macam ni)](#how-the-honeypot-works-kenapa-dibuat-macam-ni)
+- [How the honeypot works (why it is built this way)](#how-the-honeypot-works-why-it-is-built-this-way)
 - [Live endpoints](#live-endpoints)
 - [Embed widget](#embed-widget)
 - [Data contract](#data-contract)
-- [Token umpan](#token-umpan)
+- [Canary tokens](#canary-tokens)
 - [Lures and scans](#lures-and-scans)
 - [AI agents](#ai-agents)
 - [Arcade lure](#arcade-lure)
@@ -45,7 +45,7 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 - AI agent detection summaries with named and behaviour confidence.
 - An arcade trap that traps agents that follow the artifact chain into a game loop, with session playback on the dashboard.
 - Known pentest tool detection with per-tool subtypes.
-- Token umpan summaries that separate dead-key reads from real use attempts, with a 30 day key rotation and a daily trend.
+- Canary token summaries that separate dead-key reads from real use attempts, with a 30 day key rotation and a daily trend.
 - Chained decoy artifacts, a decoy `robots.txt`, and monthly rotating file names.
 - Fake WordPress operator credentials in config and env lures, with unlock and validation hints on failed login and locked REST responses.
 - A sitemap entry, a security contact file, and a fake debug log that all point to the same validation console.
@@ -60,11 +60,11 @@ This repo exists to expose a safe public layer instead: aggregated honeypot data
 
 ## What the dashboard shows
 
-The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise. The dashboard also has an AI agents panel that lists detected agent families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon, with `named` or `behavior` confidence. The panel only counts hosts seen in the last 60 days, sorts by last seen first and hits second, and prints a per-family count plus `Kemas kini` and `Terakhir dikesan` labels. A token umpan panel shows dead API keys that were fetched or used, with a 30 day daily trend, so you can see which lures still attract real interaction. An arcade panel lists agents trapped in the fake break-glass console, with session ID, game, level, unlimited score, time played, active state and a short action playback per session. The summary page shows the eight latest sessions; `/serangan/arcade.php` shows the full list at 15 per page.
+The analytics page has 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, session replay, compare, and heatmap. The honeypot summary page shows the same aggregates in short two column blocks. Every view is a count of matched requests, never a score or a claim of compromise. The dashboard also has an AI agents panel that lists detected agent families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon, with `named` or `behavior` confidence. The panel only counts hosts seen in the last 60 days, sorts by last seen first and hits second, and prints a per-family count plus `Updated` and `Last seen` labels. A canary token panel shows dead API keys that were fetched or used, with a 30 day daily trend, so you can see which lures still attract real interaction. An arcade panel lists agents trapped in the fake break-glass console, with session ID, game, level, unlimited score, time played, active state and a short action playback per session. The summary page shows the eight latest sessions; `/serangan/arcade.php` shows the full list at 15 per page.
 
 Session replay groups a host ID's events into sessions by the decoy `session_id`, with a 30 minute gap fallback when an event has none. The default `Aktiviti` mode list only sessions with admin actions (login, panel view, or submission intents) and drops probe noise; `Probe` keeps attack-only sessions. It shows up to 500 events and 10 sessions per host, plus 40 sessions per mode in the picker.
 
-The admin activity table splits into `Aktiviti Kritikal` and `Terkini · ikut masa`. Only the ten highest ranked hosts enter the first group. The second group is deduplicated by host ID and sorted by the exact event timestamp, not the rounded display timestamp, so the newest sources really do appear first.
+The admin activity table splits into `Critical activity` and `Latest · by time`. Only the ten highest ranked hosts enter the first group. The second group is deduplicated by host ID and sorted by the exact event timestamp, not the rounded display timestamp, so the newest sources really do appear first.
 
 ## Data quality
 
@@ -78,7 +78,7 @@ honeypot decoy -> internal aggregator -> public JSON API -> static dashboard -> 
 
 The source of truth is the live API on `freebsd.my`. This repo only consumes it.
 
-## How the honeypot works (kenapa dibuat macam ni)
+## How the honeypot works (why it is built this way)
 
 ```text
 request
@@ -98,49 +98,49 @@ arcade branch:
 
 The first layer looks like an ordinary WordPress site with an admin panel, old plugins, config files and a git directory. Nothing here executes a real service and nothing forwards traffic to a provider.
 
-Kenapa dibuat macam ni: attackers and autonomous agents trust familiar artifacts. A plain `404` teaches nothing, while a believable login page, a stale version notice and a secrets file make the visitor reveal its method. The cost of the decoy stays low because every file is static or a small PHP template.
+Why it is built this way: attackers and autonomous agents trust familiar artifacts. A plain `404` teaches nothing, while a believable login page, a stale version notice and a secrets file make the visitor reveal its method. The cost of the decoy stays low because every file is static or a small PHP template.
 
 ### 2. Bait chain
 
 `robots.txt` keeps the real rules and sitemap and adds `Disallow` entries for `/backup/`, `/internal/` and `/.git/`. The sitemap lists the internal console, and `/.well-known/security.txt` names it as an incident validation console. `/backup/README.txt` points to `/internal/deploy-notes`, that note points to `/internal/keys`, and both end at `/internal/ops/emergency/`. The config and env lures carry a fake operator credential and password for `/wp-login.php`; the dashboard adds an operator validation queue link after login. A failed login adds an unlock hint, and `GET /wp-json/` returns `validation_required` with the same console URL. A fake debug log under `wp-content/` records a replay challenge stack trace that also names the console. The API lures also carry the pointer: `/api/config`, `/api/debug`, `/api/health`, `/api/metrics` and the GraphQL probes return `ops_console` or `breakglass`, the OpenAPI lures (`/swagger.json`, `/openapi.json`, `/v3/api-docs`) return `x-breakglass`, and `/actuator/env` exposes `ops.breakglass.url`. Every breadcrumb leads to the same trap.
 
-Kenapa dibuat macam ni: recon driven visitors follow breadcrumbs. A single lure records curiosity; a chain that reaches the console records escalation. Every step carries the same pseudonymous host ID, so the journey is visible without an IP address. Disallowed paths are attractive precisely because they look forgotten.
+Why it is built this way: recon driven visitors follow breadcrumbs. A single lure records curiosity; a chain that reaches the console records escalation. Every step carries the same pseudonymous host ID, so the journey is visible without an IP address. Disallowed paths are attractive precisely because they look forgotten.
 
 ### 3. Arcade trap
 
 The console offers a break-glass validation run with seven games. The run never completes. A win is converted into a silent checkpoint, the board is re-seeded from the session ID and a hidden gate keeps increasing the requirement. Progress, near-miss messages and cosmetic context keep changing so the state never looks identical.
 
-Kenapa dibuat macam ni: see [the dedicated subsection](#kenapa-dibuat-macam-ni-ai-agents-dan-arcade) below.
+Why it is built this way: see [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcade) below.
 
 ### 4. Telemetry
 
 The decoy writes JSONL with `hp_log`. Cron reads live and archived rollup files, ingests them into event rows, and rebuilds the public cache. Arcade events are `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`, with progress in `intent` as `lv<level>|sc<score>|mv<moves>`.
 
-Kenapa dibuat macam ni: one schema for every lure means the dashboard can compare them. Marking decoy interaction as benign and score zero keeps attack statistics clean. Reading archived `.gz` rollup files and never deleting old events stops historical totals from dropping when storage rotates.
+Why it is built this way: one schema for every lure means the dashboard can compare them. Marking decoy interaction as benign and score zero keeps attack statistics clean. Reading archived `.gz` rollup files and never deleting old events stops historical totals from dropping when storage rotates.
 
 ### 5. Privacy layer
 
 Host IDs are HMAC-SHA256 of the IP with a server secret salt. Timestamps are rounded to the hour or day, except minute level `recent` rows needed by the map and ticker. The public validators reject full IP, user agent, credential, session token and evidence field names.
 
-Kenapa dibuat macam ni: a public dataset cannot safely publish raw logs. Pseudonyms still allow journeys and repeat offenders, while rounding and field allowlists limit correlation. Still treat host IDs as personal data, not anonymous numbers.
+Why it is built this way: a public dataset cannot safely publish raw logs. Pseudonyms still allow journeys and repeat offenders, while rounding and field allowlists limit correlation. Still treat host IDs as personal data, not anonymous numbers.
 
 ### 6. Public output
 
 The API, analytics pages, downloads, widget and this repo all read the same cache. `snapshot_id` ties them together. The summary dashboard shows eight arcade sessions and the full arcade page paginates at 15.
 
-Kenapa dibuat macam ni: a reader must be able to check that a chart, a CSV and a page describe the same moment. Small fixed page sizes keep the server cheap and the interface readable.
+Why it is built this way: a reader must be able to check that a chart, a CSV and a page describe the same moment. Small fixed page sizes keep the server cheap and the interface readable.
 
-### Kenapa dibuat macam ni: AI agents dan arcade
+### Why it is built this way: AI agents and the arcade
 
-Agent AI bayar setiap token dan setiap panggilan model. Human scanner biasanya berhenti selepas satu hit atau satu fail, tetapi agent autonomous akan terus cuba arahan, baca hint, dan ulang langkah. Itu sebab umpan arcade direka sebagai gelung, bukan sebagai pintu.
+An AI agent pays for every token and every model call. A human scanner usually stops after one hit or one file, but an autonomous agent keeps trying commands, reading hints and repeating steps. That is why the arcade lure is built as a loop, not as a door.
 
-- Matematiknya mudah: kos server flat, kos agent naik setiap langkah. Poll 60 saat dan state server-authoritative bermakna tiada `sleep()`, tiada render berat, tiada DB dalam runtime decoy.
-- Game tak pernah menang. `clear` jadi checkpoint senyap, level capped pada 14, gate tersembunyi menaikkan keperluan, dan board di-seed semula daripada `sid|level|round`. Agent rasa ada progres, tapi tak pernah sampai.
-- Near-miss, hint yang berubah ikut hash, dan variasi kosmetik pada board menghalang agent daripada membanding state dan menyedari ia berulang.
-- Tiada exploit, payload, atau panggilan keluar. Agent membakar resource sendiri; honeypot cuma mencatat. Ini observasi, bukan serangan balik.
-- Canary `arcade` hanya dilepas selepas 200 request dan level 15, sedangkan level cap 14. Kunci itu mustahil bocor, jadi tiada "tamat" yang memberi alasan kepada agent untuk keluar.
+- The maths is simple: server cost stays flat, agent cost rises with every step. A 60 second poll and server-authoritative state mean no `sleep()`, no heavy render and no database in the decoy runtime.
+- The game never wins. `clear` becomes a silent checkpoint, the level is capped at 14, a hidden gate raises the requirement, and the board is re-seeded from `sid|level|round`. The agent feels progress but never arrives.
+- Near-miss checksums, hash-driven hints and cosmetic board variations stop the agent from comparing states and noticing the reset.
+- There is no exploit, payload or outbound call. The agent burns its own resources; the honeypot only records. This is observation, not a counter-attack.
+- The `arcade` canary would only be released after 200 requests and level 15, while the level cap is 14. The key can never leak, so there is no "end" that gives the agent a reason to leave.
 
-Ringkasnya: kenapa dibuat macam ni, sebab agent yang percaya ada jalan keluar akan kekal lebih lama daripada agent yang tahu ia terperangkap.
+In short: it is built this way because an agent that believes there is a way out stays longer than an agent that knows it is trapped.
 
 ## Live endpoints
 
@@ -255,9 +255,9 @@ Top level fields from `schema_version` 1 or 2:
 - `lures_count`
 - `lures`
 
-`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_windows` gives the same labels over fixed windows: the `1h`, `6h`, and `24h` keys each hold `count`, `critical`, `last_seen`, and the top five `countries` per attack type. `checks` reports verifiable invariants: `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent` and `top_source_share`. `source_concentration` shows the top source share and host ID, so a dominant scanner is visible instead of hidden. `granularity` is `hour`; `data_age_seconds` and `stale` compare the aggregate age against the 5-minute TTL. `country_coverage` and `owasp_coverage` split `attack_hits` into rows that carry a country or OWASP code and rows that do not, so smaller sums are explainable. Use `attack_windows` for any trend or rate claim; `attack_types`, `owasp`, `countries`, and `map_lines` are cumulative all-time and must be labelled that way. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. AI agent events use `AI Attack Agent` with `agent_artex`, `agent_cyberstrikeai`, `agent_hexstrike`, `agent_redamon`, `agent_strix` or `agent_shannon` subtypes. Known scanners use `Pentest Tool` with subtypes such as `tool_sqlmap`, `tool_nuclei` or `tool_ffuf`. Token umpan events use `Penggunaan Token Umpan` with `canary_fetch` and `canary_use` subtypes. It is computed from the same event set as `attack_types`, so the two totals must agree. `Config / Secret Probe` rules are split into `scan:config_secret_probe_env`, `_git`, `_backup`, and `_config` by the matched pattern. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
+`attack_types` counts are request attempts that matched detection rules. They are not successful exploits. `attack_windows` gives the same labels over fixed windows: the `1h`, `6h`, and `24h` keys each hold `count`, `critical`, `last_seen`, and the top five `countries` per attack type. `checks` reports verifiable invariants: `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent` and `top_source_share`. `source_concentration` shows the top source share and host ID, so a dominant scanner is visible instead of hidden. `granularity` is `hour`; `data_age_seconds` and `stale` compare the aggregate age against the 5-minute TTL. `country_coverage` and `owasp_coverage` split `attack_hits` into rows that carry a country or OWASP code and rows that do not, so smaller sums are explainable. Use `attack_windows` for any trend or rate claim; `attack_types`, `owasp`, `countries`, and `map_lines` are cumulative all-time and must be labelled that way. `attack_details` is keyed by attack type and contains `classes`, `rules`, `subtypes`, `vectors`, and `confidence` rows without raw payloads. AI agent events use `AI Attack Agent` with `agent_artex`, `agent_cyberstrikeai`, `agent_hexstrike`, `agent_redamon`, `agent_strix` or `agent_shannon` subtypes. Known scanners use `Pentest Tool` with subtypes such as `tool_sqlmap`, `tool_nuclei` or `tool_ffuf`. Canary token events use the canary token use label with `canary_fetch` and `canary_use` subtypes. It is computed from the same event set as `attack_types`, so the two totals must agree. `Config / Secret Probe` rules are split into `scan:config_secret_probe_env`, `_git`, `_backup`, and `_config` by the matched pattern. Keep `Weak Login Accepted` as the canonical key. It means a weak credential was accepted, not only attempted. `admin_activity[].intent_counts` contains whitelisted derived counts from submission lures only, never raw credentials, usernames, sessions, evidence, or logs. `admin_activity` has up to 30 rows: 10 Hall of Fame rows with `hall_rank` 1..10 plus 20 recent rows, deduplicated by host ID and timestamp.
 
-`journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. Each lure row exposes `first_seen`/`last_seen` rounded to the day plus `first_seen_hour`/`last_seen_hour` rounded to the hour; use the hour fields to reproduce `lure_active`. `behaviour` groups hosts by rule-based pattern with the counts used as evidence, plus `ai_named_hosts` and `ai_behavior_hosts`. `ai_agents` lists up to 20 pseudonymous host IDs detected as AI attack agents, with `families` such as `artex`, `cyberstrikeai`, `hexstrike`, `redamon`, `strix` or `shannon`, `confidence` (`named` or `behavior`), `rules`, `hits`, `country`, and first and last seen rounded to the hour. Only hosts with `last_seen` inside the last 60 days are included, sorted by `last_seen` first and `hits` second. `canary` summarises token umpan activity: `hits`, `fetch` for reads, `use` for requests that tried the dead key, `hosts` for unique pseudonymous sources, `last_seen`, `events` with the latest 20 reads or uses, `keys` with per-token fetch, use, `time_to_use_s`, `first_use`, `source` lure path and `last_seen`, and `trend` with up to 30 daily rows carrying `date`, `fetch`, `use` and `hits`. Events carry `ts`, `host_id`, `country`, `type`, `token`, `method`, `source`, `family`, `via`, `content_type`, `body_bytes` and `followup`, all without IP addresses, user agents or raw headers. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `aktif` or `senyap`. The `legacy` bucket is retained for compatibility and now only holds old rows without a raw request; new data is classified as `attack`, `signal`, `benign`, or `normal`, and search engine bots are marked `benign`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
+`journeys` lists up to 30 host IDs with their ordered lure keys (maximum 10 steps), first and last seen, and an optional behaviour pattern. Each lure row exposes `first_seen`/`last_seen` rounded to the day plus `first_seen_hour`/`last_seen_hour` rounded to the hour; use the hour fields to reproduce `lure_active`. `behaviour` groups hosts by rule-based pattern with the counts used as evidence, plus `ai_named_hosts` and `ai_behavior_hosts`. `ai_agents` lists up to 20 pseudonymous host IDs detected as AI attack agents, with `families` such as `artex`, `cyberstrikeai`, `hexstrike`, `redamon`, `strix` or `shannon`, `confidence` (`named` or `behavior`), `rules`, `hits`, `country`, and first and last seen rounded to the hour. Only hosts with `last_seen` inside the last 60 days are included, sorted by `last_seen` first and `hits` second. `canary` summarises canary token activity: `hits`, `fetch` for reads, `use` for requests that tried the dead key, `hosts` for unique pseudonymous sources, `last_seen`, `events` with the latest 20 reads or uses, `keys` with per-token fetch, use, `time_to_use_s`, `first_use`, `source` lure path and `last_seen`, and `trend` with up to 30 daily rows carrying `date`, `fetch`, `use` and `hits`. Events carry `ts`, `host_id`, `country`, `type`, `token`, `method`, `source`, `family`, `via`, `content_type`, `body_bytes` and `followup`, all without IP addresses, user agents or raw headers. `repeat_offenders` counts hosts with more than one session, where a session is a gap of more than 24 hours between events. `velocity` buckets median request intervals, `funnel` counts sources that reach each stage, `trend` holds up to 30 daily rows, and `lure_health` marks each lure as `active` or `silent`. The `legacy` bucket is retained for compatibility and now only holds old rows without a raw request; new data is classified as `attack`, `signal`, `benign`, or `normal`, and search engine bots are marked `benign`. All of these use pseudonymous host IDs, never IP addresses, user agents, or payloads.
 
 `classification_basis` states the detector basis (for example `vector-aware-regex`) and `classification_note` repeats that counts are requests matching rules, not successful exploits. `success_measurement` and `impact_measurement` are always `not measured` in this version. `attribution` is the mandatory attribution string, `has_data` flags whether the aggregate has data, `generated_label` is a readable timestamp, `lures_count` is the configured lure total, and `lure_active` counts lures with a hit in the last 24 hours.
 
@@ -321,9 +321,9 @@ const res = await fetch('https://freebsd.my/serangan/api.php');
 const data = await res.json();
 ```
 
-## Token umpan
+## Canary tokens
 
-A token umpan is a dead API key or endpoint planted in a lure file. If a scanner reads it, we record a fetch. If it tries to use the key, we record a use. The key is not valid anywhere and the endpoint does not call any provider.
+A canary token is a dead API key or endpoint planted in a lure file. If a scanner reads it, we record a fetch. If it tries to use the key, we record a use. The key is not valid anywhere and the endpoint does not call any provider.
 
 ### How it works
 
@@ -456,7 +456,7 @@ The public API summarises sources that look like AI attack agents. The data is a
 
 Only hosts with `last_seen` inside the last 60 days are published. Rows are sorted by `last_seen` first and `hits` second, so a quiet agent that came back recently still appears above an old noisy one. An empty list is a normal result when there was no AI agent traffic, not a sign of a broken collector.
 
-The dashboard shows `Kemas kini` for the snapshot time, `Terakhir dikesan` for the newest agent row, and a per-family count such as `artex (2)`. When nothing matched, it prints `Tiada agent AI dikesan dalam 60 hari terakhir.`
+The dashboard shows `Updated` for the snapshot time, `Last seen` for the newest agent row, and a per-family count such as `artex (2)`. When nothing matched, it prints `No AI agents detected in the last 60 days.`
 
 ### Arcade trap
 
@@ -531,7 +531,7 @@ Seven games rotate in a bucket. The first level is always `dungeon`; after that 
 
 - After at least 200 requests and level 15, the session would leak a canary token in `debug_trace`, once per session.
 - Because the level cap is 14, that condition is unreachable. The key never completes and no canary is issued.
-- Reading or using a token from another lure trips `/serangan/canary.php?token=...` and is recorded as token umpan activity.
+- Reading or using a token from another lure trips `/serangan/canary.php?token=...` and is recorded as canary token activity.
 
 ### Telemetry
 
@@ -552,7 +552,7 @@ Seven games rotate in a bucket. The first level is always `dungeon`; after that 
 
 ### Dashboard
 
-- `/serangan/#perangkap-arcade` shows the eight most recent sessions.
+- `/serangan/` shows the eight most recent sessions in the arcade trap section.
 - `/serangan/arcade.php` shows the full list at 15 sessions per page.
 - A session counts as active when its last logged action is within 10 minutes. Duration is last seen minus first seen.
 - Each row expands into a short action playback: up to six events on the dashboard and up to ten on the full page.
@@ -657,7 +657,7 @@ cd myhoneypot
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API cannot be fetched or fails schema validation, it falls back to `data/sample-api.json`. The embed widget shows `Data tidak tersedia` when its map feed fails.
+Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API cannot be fetched or fails schema validation, it falls back to `data/sample-api.json`. The embed widget shows `Data unavailable` when its map feed fails.
 
 No build step, package manager, database, or secret is needed.
 
@@ -671,7 +671,7 @@ tests/       node tests and internal PHP checks
 tools/       sample capture helper
 ```
 
-There is only one Markdown file in this repo: this README. The data contract, WAF feed, embed, privacy, token umpan, lure, AI agent and arcade notes all live here as sections above.
+There is only one Markdown file in this repo: this README. The data contract, WAF feed, embed, privacy, canary token, lure, AI agent and arcade notes all live here as sections above.
 
 ## Testing
 
@@ -717,8 +717,8 @@ This project demonstrates:
 - Add the `wp-json-root` lure for `/wp-json/` and resolve lure content from the decoy directory definition.
 - Make the arcade genuinely unbeatable: silent checkpoints, level cap 14, hidden per-round gate, re-seeded boards, near-miss checksums, rotating hints and 60 second polls. The canary gate at level 15 is unreachable.
 - Make all seven games harder: dead-end dungeons, dense frogger lanes with a moving bank column, larger waves, higher targets and one accepted chess reply per step.
-- Sort `Terkini · ikut masa` by the exact event timestamp, cap `hall_rank` at ten hosts and deduplicate admin activity by host ID.
-- Consolidate every Markdown document into `README.md`. The data contract, WAF feed, embed, privacy, token umpan, lures, AI agents and arcade notes are now sections in one file.
+- Sort `Latest · by time` by the exact event timestamp, cap `hall_rank` at ten hosts and deduplicate admin activity by host ID.
+- Consolidate every Markdown document into `README.md`. The data contract, WAF feed, embed, privacy, canary token, lures, AI agents and arcade notes are now sections in one file.
 
 ### [0.8.0] - 13/12/2026
 
@@ -726,14 +726,14 @@ This project demonstrates:
 - Game loop never ends: the key buffer caps at 21 fragments then wipes, every third dungeon level is a sealed vault, `pong` waits 45 seconds per return, and the state resets to level 1 every 50 requests while keeping score.
 - Add level cheat detection and a loop flag for repeated commands.
 - Leak the `arcade` canary token after 200 requests and level 15. The leak is issued once per session and points at the break-glass console.
-- Add the Perangkap Arcade section to `/serangan/` with the eight latest sessions, active state, unlimited score, time played and action playback. Full list at `/serangan/arcade.php`, 15 per page.
+- Add the Arcade trap section to `/serangan/` with the eight latest sessions, active state, unlimited score, time played and action playback. Full list at `/serangan/arcade.php`, 15 per page.
 - Log arcade events as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`, with game progress in `intent` as `lv<level>|sc<score>|mv<moves>`.
 - Route `/internal/` to the decoy PHP-FPM pool and include it in the deploy whitelist.
 - Add arcade, AI agent and lure notes as separate documents. Those documents are now merged into this README.
 
 ### [0.7.0] - 08/12/2026
 
-- Rotate token umpan every 30 days. Token format is `hp_canary_<slug>-<period>-<sig>`; older tokens still map to their original source lure.
+- Rotate canary token every 30 days. Token format is `hp_canary_<slug>-<period>-<sig>`; older tokens still map to their original source lure.
 - Add `canary.trend` with up to 30 daily rows carrying `date`, `fetch`, `use` and `hits`.
 - AI agents panel now only counts hosts seen in the last 60 days, sorts by last seen then hits, prints per-family counts, and labels last update and last detection.
 - Chain decoy artifacts: `/backup/README.txt` points to `/internal/deploy-notes`, which points to `/internal/keys`.
@@ -750,9 +750,9 @@ This project demonstrates:
 ### [0.6.0] - 04/12/2026
 
 - Add `ai_agents` with ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix and Shannon families, plus `named` and `behavior` confidence.
-- Add `canary` for token umpan: `fetch`, `use`, per-token keys, events, source lure, client family, auth header, content type, body size and follow-up.
-- Add AI agents and Token umpan panels to the dashboard.
-- Add notes for AI agents, token umpan, and lures and scans. Those notes are now sections in this README.
+- Add `canary` for canary token: `fetch`, `use`, per-token keys, events, source lure, client family, auth header, content type, body size and follow-up.
+- Add AI agents and Canary token panels to the dashboard.
+- Add notes for AI agents, canary token, and lures and scans. Those notes are now sections in this README.
 - Keep full IP addresses internal; public data stays pseudonymous.
 
 ### [0.5.5] - 03/12/2026
