@@ -48,7 +48,7 @@ foreach (array_keys($expected) as $key) {
 $bait = (string) file_get_contents($root . '/bait.php');
 hp_assert_true(strpos($bait, "'Malware Artifact'") !== false, 'bait allows the new group');
 
-$classify = (string) file_get_contents($root . '/wp-admin/inc/classify.php');
+$classify = (string) file_get_contents($root . '/kijang/inc/classify.php');
 hp_assert_true(strpos($classify, 'Malware Artifact Upload') !== false, 'classifier handles artifact uploads');
 
 echo "OK\n";
