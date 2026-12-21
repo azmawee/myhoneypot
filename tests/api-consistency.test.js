@@ -6,7 +6,7 @@ const path = require('node:path');
 const schema = require('../assets/schema.js');
 const root = path.join(__dirname, '..');
 const sample = JSON.parse(fs.readFileSync(path.join(root, 'data', 'sample-api.json'), 'utf8'));
-const contract = fs.readFileSync(path.join(root, 'docs', 'data-contract.md'), 'utf8');
+const contract = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 
 function contractFields() {
   const section = contract.split('Top level fields from `schema_version` 1 or 2:')[1].trim().split('\n\n')[0];
