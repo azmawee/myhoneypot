@@ -62,4 +62,9 @@ $counts = hp_public_whitelist_counts(['MY' => 3, 'ip=203.0.113.10' => 1]);
 hp_assert_true($counts['MY'] === 3, 'country count survives whitelist');
 hp_assert_true(!array_key_exists('ip=203.0.113.10', $counts), 'raw IP pattern is dropped');
 
+$publicSource = (string) file_get_contents($root . '/kijang/inc/public-data.php');
+hp_assert_true(strpos($publicSource, "'ts_raw'") === false, 'public data never emits ts_raw');
+$dashboardSource = (string) file_get_contents($root . '/serangan/index.php');
+hp_assert_true(strpos($dashboardSource, 'ts_raw') === false, 'dashboard does not depend on public ts_raw');
+
 echo "OK\n";
