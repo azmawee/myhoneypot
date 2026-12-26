@@ -1162,6 +1162,12 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.15] - 27/12/2026
+
+- Unified zoom map: the text buttons (`Malaysia dan sekitar`, `Zoom Selangor`, `Kembali ke Malaysia`) are removed. Mouse wheel, double-click or pinch zoom in on the world map to open the Malaysia view; keep zooming to reach city level; zoom out past the minimum to return to the world. Drag pans at every level. A single arrow button (`←`) returns to the world.
+- Clicking the server marker on the world map and in the Malaysia view zooms straight to the Klang Valley; clicking the Selangor dot or label does the same, and other state dots zoom to the state.
+- State choropleth, boundaries, state/neighbour dots and city dots all render in one SVG viewBox that follows the zoom window, with screen-pixel sizing so dots, labels and lines keep constant size while zooming.
+
 ### [0.9.14] - 27/12/2026
 
 - Zoomed Selangor map is interactive: mouse wheel zooms around the cursor (1x to 20x), drag pans, double-click zooms in, two-finger pinch works on touch screens, and a small hint shows the controls until first used. City dots, labels and lines keep constant screen size while zooming. `Kembali ke Malaysia` resets pan and zoom.
