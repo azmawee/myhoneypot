@@ -464,7 +464,7 @@ Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from t
 
 ### Token burn
 
-Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Token terbakar (anggaran)` and `Kos anggaran (USD)`. The row modal shows the visitor numbers.
+Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Anggaran Token AI yang dibazirkan` and `Kos anggaran (USD)`. The row modal shows the visitor numbers.
 
 When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it, and the modal shows it as `Masa sampai guna`.
 
