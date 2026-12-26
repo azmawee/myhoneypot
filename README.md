@@ -1162,6 +1162,12 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.12] - 27/12/2026
+
+- Malaysia map: clicking the server marker (cyan ping) also opens the Selangor city view, not only the Selangor dot, label or `Zoom Selangor` button.
+- Selangor zoom area enlarged to cover the whole state and neighbouring states (south Perak, west Pahang, Negeri Sembilan, Melaka, Kuala Lumpur and Putrajaya).
+- City backfill fixed to read the `region` column and verified: 18,731 MY rows with city names (Dengkil, Subang Jaya, Cyberjaya, Kajang, Petaling Jaya, Puchong and others).
+
 ### [0.9.11] - 26/12/2026
 
 - Add city level breakdown for MY: `hp_events.city` from the same GeoLite2 lookup, migration `2026-12-26_hp_city.sql`, backfill CLI `cli/db-backfill-city.php`, cron aggregate `map_cities` (internal, not in public API payload).
