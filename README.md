@@ -835,7 +835,7 @@ These files sit in the docroot and are served by `bait.php` under the `AI Config
 | `/terraform.tfvars` | `terraform-tfvars` | `region`, `ops_api_key`, `vault_token` |
 | `/.mcp.json` | `mcp-json` | Root `mcpServers` entry with an HTTP URL and Bearer key |
 
-`bait.php` allows the `AI Config` group together with Webshell, API, Secrets and Malware Artifact. The `AGENTS\.md$` exception in the `.htaccess` `FilesMatch` rule lets that one Markdown file through while other `.md` files stay blocked. The lure registry also lists `maze`, `llm-api` and `mcp` under the `AI Trap` group so they appear in the lure table and public data.
+`bait.php` allows the `AI Config` and `AI Trap` groups together with Webshell, API, Secrets and Malware Artifact. The `AGENTS\.md$` exception in the `.htaccess` `FilesMatch` rule lets that one Markdown file through while other `.md` files stay blocked. The lure registry also lists `maze`, `llm-api` and `mcp` under the `AI Trap` group so they appear in the lure table and public data.
 
 New canary slugs that came with these lures: `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `llm`.
 
