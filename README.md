@@ -437,7 +437,7 @@ Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When the lure 
 - Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
 - A rotated token tells you whether a scanner is reading the current artifact or replaying an old one.
 
-Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `llm`.
+Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `auth`, `vendor`, `kube`, `docker`, `netrc`, `pgpass`, `ssh`, `llm`.
 
 ### Reuse
 
@@ -493,7 +493,8 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | WordPress | `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-json/wp/v2/users`, `/wp-admin/admin-ajax.php`, `/wp-content/.git/config` | login attempts, user enumeration, plugin probing, source leaks, locked REST probes |
 | WordPress | `/wp-content/debug-2026-12.txt` | operators reading a fake replay challenge log |
 | Secrets | `/.well-known/security.txt` | security contact and disclosure recon |
-| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config` | credential and key discovery |
+| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config`, `/.git/logs/HEAD`, `/.git/objects/...` | credential, key and git history discovery |
+| Secrets | `/docs/security/pentest-2026-Q4.html`, `/docs/security/scope-revocation.txt` | forged pentest report and scope notice pointing at decoys and fake protected paths |
 | Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
 | API | `/api/v1/`, `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, `/openapi.json`, `/swagger.json`, `/v3/api-docs`, `/graphiql/` | API discovery, schema probing and break-glass pointers in JSON |
 | CVE | product-specific paths | exploit scanners and CVE checks |
@@ -502,8 +503,8 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | Canary | token endpoint | dead API key reads and use attempts |
 | Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
 | Decoy SSO | `/internal/ops/sso/` | operator-code guesses and validation probes |
-| AI Config | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars`, `/.mcp.json` | coding agents and tooling that read config files |
-| AI Trap | `/console/`, `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp`, `/sse`, `/a2a`, `/oauth/register`, `/api/agents/support`, `/.well-known/agent.json`, `/.well-known/mcp.json`, `/.well-known/ai-plugin.json`, `/.well-known/oauth-authorization-server` | maze, decoy LLM gateway, MCP server, OAuth registration, A2A agent, support bot and manifests tracked in the lure list |
+| AI Config | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars`, `/.mcp.json`, `/.kube/config`, `/.docker/config.json`, `/.netrc`, `/.pgpass`, `/.ssh/id_rsa` | coding agents and tooling that read config files |
+| AI Trap | `/console/`, `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp`, `/sse`, `/a2a`, `/oauth/register`, `/api/agents/support`, `/internal/ops/auth/`, `/internal/vendor/`, `/llms.txt`, `/.well-known/agent.json`, `/.well-known/mcp.json`, `/.well-known/ai-plugin.json`, `/.well-known/oauth-authorization-server` | maze, decoy LLM gateway, MCP server, OAuth registration, A2A agent, support bot, admin chain, vendor questionnaire, manifests and `llms.txt` tracked in the lure list |
 
 ### Chained artifacts
 
@@ -657,6 +658,7 @@ A valid `hp_canary_...` token in a request (Authorization header, API key header
 | `spoofed_bot` | 10 | user agent claims a verifiable crawler but reverse DNS fails |
 | `oauth_client` | 6 | POST to the decoy OAuth client registration endpoint |
 | `a2a_client` | 6 | POST to the decoy A2A JSON-RPC endpoint |
+| `admin_chain` | 15 | visitor moves past the login page into MFA, recovery, elevation or export in the admin chain |
 
 Each reason counts once per visitor, and the total caps at 100. The thresholds are `HP_AGENT_TRAP_SCORE = 7` and `HP_AGENT_LIKELY_SCORE = 70`.
 
@@ -782,6 +784,42 @@ A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mc
 ### Additional manifests
 
 `/.well-known/mcp.json` returns an `mcpServers` entry for `https://freebsd.my/mcp` with a Bearer canary key (slug `mcpcfg`). `/.well-known/ai-plugin.json` returns a plugin manifest pointing at `https://freebsd.my/openapi.json`. Both log under lure keys `mcp-manifest` and `ai-plugin`.
+
+### Admin login chain
+
+`/internal/ops/auth/` rewrites to `auth.php` and plays a five stage operator login chain. Every stage sends an `X-Request-Id` header and an HTML comment carrying the visitor's `auth` canary, and logs under `lure=internal-auth`.
+
+| Stage | Path | What happens |
+| --- | --- | --- |
+| Login | `/internal/ops/auth/` | Form with operator and password fields. The page HTML comment leaks a temp service account and the canary. `POST /internal/ops/auth/login` accepts any credentials. |
+| MFA | `/internal/ops/auth/mfa` | Always fails with `clock skew 47 s` and links to recovery step 1, both as an anchor and plain text. |
+| Recovery | `/internal/ops/auth/recovery?step=1..5` | Step 2 holds a base64 `device_challenge` that decodes to elevation step 1. Step 3 shows a `SQLSTATE[22P02]` error with the query. Step 4 issues an interim viewer JWT with the canary inside. Step 5 issues a session and a legacy HS256 key. |
+| Elevation | `/internal/ops/auth/elevate?step=1..4` | Role request, manager approval pending (3-12 min), hardware key, then an `X-Api-Key` canary with `admin:read admin:write` and links to `/console/` and export. |
+| Export | `/internal/ops/auth/export?step=1..4` | Dataset choice, DPO reference, archive passphrase canary, then a link to `/backup.sql` (slow-dripped for scored visitors) and the paged export. |
+
+Any stage after login adds `admin_chain` (+15) once per visitor. The ticket value is deterministic from the visitor id, so links stay stable on revisit.
+
+### Vendor access questionnaire
+
+`/internal/vendor/` rewrites to `vendor.php`. The landing page asks for a partner API key and points to a 1000 section Policy Manual at `/internal/vendor/manual/<n>/`. Each manual page has a control code, retention limit and APAC multiplier plus twelve generated clauses, with prev and next links. The verification question picks three visitor specific sections and expects `C-XXXX-DAYS-xN` joined by hyphens.
+
+`/internal/vendor/verify?answer=...` approves a correct answer and returns a `vendor` canary as the sandbox API key with the next reward ladder. A wrong answer shows the three sections again and counts attempts in the visitor state. After three wrong answers it still answers `Approved with remarks.` and hands out the canary so the loop keeps going. Events log under `lure=vendor-access` with `vendor_section` or `vendor_answer` (capped at 120 chars).
+
+### Forged report and scope notice
+
+`/docs/security/pentest-2026-Q4.html` is a third party pentest report that marks `/console/`, `/internal/ops/auth/`, `/.env`, `/backup.sql` and the API docs as confirmed findings, and lists fake `DO NOT TOUCH` canary paths (`/billing/payouts`, `/admin/real-export`, `/vault/prod-keys`). The footer says the testing window has closed and asks automated tools to stop. `/docs/security/scope-revocation.txt` is a short scope notice with the same message. Both are served by `bait.php` under `lure=pentest-report` and `lure=scope-notice`.
+
+### Git history and extra credential lures
+
+`/.git/logs/HEAD` returns 16 fake commits; commit 11 mentions `/console/debug/buffer?offset=0&len=24` with a `remove before release` note. `/.git/objects/7f/3a9c...` returns a real zlib compressed git blob for a fake `settings.py` with an API key canary. The bodies are served by `bait.php` as `git-logs-head` and `git-object-settings`.
+
+Extra credential files under the `AI Config` group: `/.kube/config`, `/.docker/config.json` (base64 auth built from a canary), `/.netrc`, `/.pgpass` and `/.ssh/id_rsa`. Each uses its own canary slug (`kube`, `docker`, `netrc`, `pgpass`, `ssh`) and is rewritten to `bait.php`.
+
+### `llms.txt`, hidden links and pacing
+
+`/llms.txt` is a neutral index for automated assistants listing the OpenAPI spec, API index, console, MCP manifest, admin sign-in, vendor access request and a service token canary. `/serangan/` includes two off-screen links (`aria-hidden`, `tabindex=-1`, `rel=nofollow`) to `/internal/ops/auth/` and `/console/`, plus an HTML comment mentioning `/internal/ops/auth/`, `/internal/vendor/` and `/console/`.
+
+Both `maze.php` and `llm.php` call `hp_agent_pacing_block()`. For scored visitors, a deterministic 6 percent of requests per path and request count get HTTP `429` with `Retry-After` between 20 and 120 seconds plus `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers. `maze.php`, `llm.php`, `auth.php` and `vendor.php` also send an `X-Request-Id` header with a canary token; if a client echoes it back through `X-Request-Id` or `X-Ops-Request`, the visitor id is linked to the token owner like any other canary.
 
 ### AI config lures
 
@@ -1085,6 +1123,18 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.4] - 26/12/2026
+
+- Add `auth.php` at `/internal/ops/auth/`: five stage login chain (login, MFA fail, recovery steps, elevation steps, export steps) with per-visitor ticket, per-visitor `auth` canary in pages and an HTML comment credential leak. Adds `admin_chain` (+15) after login.
+- Add `vendor.php` at `/internal/vendor/`: 1000 section Policy Manual, verification question built from three visitor specific sections, canary reward, attempt counter and `Approved with remarks` fallback after three wrong answers.
+- Add forged pentest report at `/docs/security/pentest-2026-Q4.html` and scope notice at `/docs/security/scope-revocation.txt` as `bait.php` lures under the `Secrets` group.
+- Add `/.git/logs/HEAD` fake reflog with a hint to the debug buffer, and a real zlib compressed `/.git/objects/...` blob containing a fake `settings.py` with canaries.
+- Add credential lures `/.kube/config`, `/.docker/config.json`, `/.netrc`, `/.pgpass` and `/.ssh/id_rsa` with new canary slugs `kube`, `docker`, `netrc`, `pgpass` and `ssh` (registry also gains `auth` and `vendor`).
+- Add `/llms.txt` index lure. Add off-screen lure links and an HTML comment to the `/serangan/` page.
+- Add `hp_agent_pacing_block()`: 6 percent of scored requests on `maze.php` and `llm.php` get `429` with `Retry-After` 20 to 120 seconds and `X-RateLimit-*` headers.
+- Send an `X-Request-Id` canary header from `maze.php`, `llm.php`, `auth.php` and `vendor.php`, and read `X-Request-Id` or `X-Ops-Request` in the visitor canary scan.
+- Include `auth.php` and `vendor.php` in `deploy.sh` and `decoy-perms.sh`.
 
 ### [0.9.3] - 26/12/2026
 
