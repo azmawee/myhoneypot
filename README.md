@@ -1162,6 +1162,12 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.13] - 27/12/2026
+
+- Malaysia map state choropleth: `assets/malaysia-states.json` holds Natural Earth admin-1 outlines for 13 states and 3 federal territories projected to the Malaysia map space. Each state is filled with gold intensity from MY region hits (24h if present, else all time) with a faint boundary stroke, plus a `Negeri` legend toggle.
+- State boundaries and fills are also drawn inside the zoomed Selangor view (scaled group, non-scaling stroke).
+- Selangor zoom widened again to `x85 y299 w170 h85` so the whole state and neighbouring states are visible (zoom ~8x).
+
 ### [0.9.12] - 27/12/2026
 
 - Malaysia map: clicking the server marker (cyan ping) also opens the Selangor city view, not only the Selangor dot, label or `Zoom Selangor` button.
