@@ -75,7 +75,7 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
-| Heat map | Dashboard | World map with animated cyan `MY / SERVER` marker. Click the marker, the legend button or `Fokus Malaysia` to switch the same panel to a Malaysia map with MY hit counts, top MY sources, MY agent scores and recent MY attack types. URL state `?map=my`, Escape or `Kembali ke dunia` returns to the world map |
+| Heat map | Dashboard | World map with animated cyan MY marker (no text label). Tooltip and hover scale on the marker. Click the marker, the legend button or `Fokus Malaysia` to switch the same panel to a full Malaysia map built from Natural Earth outlines (Peninsular, Sabah, Sarawak, with southern Thailand, Singapore, Brunei and Indonesia as faint context), labels `Semenanjung`, `Sabah`, `Sarawak`, and a panel with MY hit counts, top MY sources, MY agent scores and recent MY attack types. URL state `?map=my`, Escape or `Kembali ke dunia` returns to the world map |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
 Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
@@ -460,21 +460,22 @@ Older cached rows may carry `agent` or `trapped`. The public whitelist recompute
 
 Each event built by `hp_log_event_context()` carries `agent_score`, `agent_class` and `agent_reasons` (reason keys) when a visitor state exists. Those fields stay in the internal JSONL log and are not part of the public API.
 
-Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set). It deletes files older than 14 days and keeps visitors scoring 7 or more. Rows with the same 8 character visitor id from both dirs merge: requests and tokens add up, maze depth takes the max, reasons keep the max weight. Legacy 16 character state files are left to expire. The cache holds up to 50 rows. The public whitelist cuts that to 20 rows, recomputes the class, adds a label and one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
+Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set). Visitor state files are never deleted by runtime or cron; they are kept for research and statistics. Legacy 16 character state files are also kept and counted. Rows with the same visitor id from both dirs merge: requests and tokens add up, maze depth takes the max, reasons keep the max weight. The cache keeps every visitor scoring 7 or more, with no 14 day cutoff and no row cap. `agent_totals` sums all-time candidate count, likely_ai count, tokens and `cost_usd`. The public whitelist returns every row, recomputes the class, adds a label and one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
 
 ### Token burn
 
-Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Anggaran Token AI yang dibazirkan` and `Kos anggaran (USD)`. The row modal shows the visitor numbers.
+Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)`. The row modal shows the visitor numbers.
 
 When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it, and the modal shows it as `Masa sampai guna`.
 
 ### Dashboard card
 
-The `Skor Agent AI` card on `/serangan/` shows:
+The `Skor Agent AI` card on `/serangan/` is marked `Semua masa` and shows all-time totals from all visitor states:
 
-- Pra-agent, Agent AI, total estimated token burn and estimated USD cost for the current 14 day window.
-- Up to 10 rows sorted by score then last seen. Each row has host ID, country, level tag, up to three reasons, request count, relative last active time and score. Hover a reason for the full sentence.
-- A filter for Semua, Pra-agent and Agent AI.
+- A donut gauge for the Pra-agent vs Agent AI ratio, plus KPI tiles for Pra-agent, Agent AI, `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)`. Numbers count up on first view and a thin ratio bar sits below.
+- Every visitor with score 7 or more, all time, no 14 day cutoff and no row cap. Rows sit in a scroll panel with a sticky header. Each row has rank, host ID, country, level tag, up to three reason chips, request count, relative last active time, a gradient score bar and the score on the right. Hover a reason for the full sentence.
+- A search box (host, country, reason), a sort selector (score, recent, tokens) and the level filter for Semua, Pra-agent and Agent AI, with a visible match count and empty message.
+- Staggered entry animations for tiles, donut, rows and bars, all disabled under `prefers-reduced-motion`.
 - A modal when a row is clicked: score, level, requests, estimated tokens, cost in USD, time to canary use when present, maze depth, first seen, last active, and every reason with weight and hint.
 
 ### Alerts
@@ -491,7 +492,7 @@ Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after r
 - A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
 - The visitor key changes when the IP changes. For browser user agents, a new user agent also starts a new key. Non-browser user agents are grouped per IP.
 - Reverse DNS runs on the main pool only. A spoofed crawler that only touches decoy-pool paths is still skipped as a bot.
-- State cleanup happens in two places: runtime prunes files older than 30 days on a 1 in 100 chance, and cron drops files older than 14 days while rebuilding the cache.
+- Visitor state files are never deleted. Runtime pruning is disabled and cron keeps all state files, including legacy 16 character files, as research data. The card list and API include every score 7+ visitor all time.
 
 ## AI traps
 
@@ -843,6 +844,7 @@ Top level fields from `schema_version` 1 or 2:
 - `attck_version`
 - `ai_agents`
 - `agent_scores`
+- `agent_totals`
 - `canary`
 - `lure_active`
 - `lure_total`
@@ -871,7 +873,8 @@ Top level fields from `schema_version` 1 or 2:
 | `journeys` | Up to 30 hosts, 10 ordered lure steps, first/last seen, optional behaviour | Day rounding for `first_seen`/`last_seen`, hour fields for `lure_active` |
 | `behaviour` | Rule-based pattern, counts, `ai_named_hosts`, `ai_behavior_hosts` | Evidence counts only |
 | `ai_agents` | Up to 20 hosts, `families`, `confidence`, `rules`, `hits`, `country`, seen times | 60 day window, sorted by `last_seen` then `hits` |
-| `agent_scores` | Up to 20 hosts, `score` 0-100, `class`, `class_label`, `reasons`, `requests`, `tokens`, `maze_depth`, seen times | 14 day window, `score >= 7`, sorted by `score` then `last_seen`, hour rounded times |
+| `agent_scores` | All hosts, `score` 0-100, `class`, `class_label`, `reasons`, `requests`, `tokens`, `cost_usd`, `maze_depth`, `canary_used_in`, seen times | All time, `score >= 7`, sorted by `score` then `last_seen`, hour rounded times |
+| `agent_totals` | `candidate`, `likely_ai`, `tokens`, `cost_usd`, `total` | All-time sums over `agent_scores` rows across every kept visitor state |
 | Agent score row | `host_id` (12 chars), `country`, `score`, `class` (`candidate` or `likely_ai`), `class_label`, `reasons[]`, `requests`, `tokens`, `cost_usd`, `maze_depth`, `canary_used_in`, seen times | Each reason has `reason`, `label`, `hint`, `weight`; up to 6 per row. `cost_usd` uses 5 USD per 1M tokens; `canary_used_in` is seconds or `null` |
 | `canary` | `hits`, `fetch`, `use`, `hosts`, `last_seen`, `events`, `keys`, `trend` | 20 events, 10 keys, 30 daily rows |
 | Canary key | `fetch`, `use`, `time_to_use_s`, `first_use`, `source`, `last_seen` | Per dead token |
@@ -1071,7 +1074,7 @@ Safe rollout:
 | Replay cap | 500 events and 10 sessions per host |
 | No reversal | Do not reverse IDs or join with external logs |
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
-| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir only, never published |
+| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir, retained indefinitely for research and statistics, never published |
 | Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, `cost_usd`, maze depth, `canary_used_in`, hour rounded times |
 | SIEM exports | `siem.php` returns dead canary tokens, agent IOC rows, STIX 2.1 indicators and Sigma rules only, with no IP, user agent or payload |
 | LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `llm_tools`, `mcp_client`, `mcp_version`, `mcp_args`, `mcp_session`, `a2a_prompt`, `oauth_client_name`, `oauth_redirect_uri` stay in internal logs, not in the public API |
@@ -1155,6 +1158,15 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.7] - 26/12/2026
+
+- Stop deleting visitor agent state. `hp_agent_prune()` is a no-op, `hp_agent_state_save()` no longer removes legacy 16 character files, and `hp_cron_agent_scores()` keeps every state file (main, decoy and legacy) as research data.
+- Compute `agent_totals` (candidate, likely_ai, tokens, cost_usd, total) in cron across all kept states and expose it in the public API.
+- Remove the 14 day cutoff, the 50 row cache cap and the 20 row public whitelist cap from `agent_scores`. The API and dashboard now list every score 7+ visitor all time.
+- Redesign the `Skor Agent AI` card: `Semua masa` badge, donut ratio gauge, KPI tiles with count-up animation, ratio bar, search box, sort selector (score, recent, tokens), sticky list header, rank, reason chips, gradient score bars, staggered entry animations and match count/empty state.
+- Rename labels to `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)` in the card and modal.
+- Replace `assets/malaysia-map.svg` with Natural Earth outlines for full Malaysia and faint neighbour context. Adjust layout so the summary panel does not cover Borneo, move the KL ping to match, add `Semenanjung`/`Sabah`/`Sarawak` labels, remove the `MY / SERVER` text label, add marker tooltip and hover scale, smooth fade, and preload the Malaysia map on hover/focus.
 
 ### [0.9.6] - 26/12/2026
 
