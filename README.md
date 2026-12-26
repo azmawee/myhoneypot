@@ -717,7 +717,17 @@ Each child path comes from `sha256('maze|visitor|path|salt')`, first 10 hex char
 
 Following depth two or more sets `maze_recursion` (+4), `/console/txt-.../` sets `plaintext_link` (+5), `/console/b64-.../` sets `b64_hint` (+4), and a request to `/console/ping-...` without `Sec-Fetch-Mode` sets `script_source` (+20). A browser running the page script sends `Sec-Fetch-Mode` and is not flagged. Events log as `event=hit`, `lure=maze`, `page=/console`, `action=maze_<kind>`, with `maze_depth` and `maze_kind` in details.
 
-`maze.php` sends the body in up to five chunks. When the visitor score is 7 or more it adds up to 900 ms total wait between chunks through `hp_agent_delay_us(900)`. Below 7 there is no wait. Response size counts toward the token estimate. `hp_is_disabled()` turns the whole thing off.
+`maze.php` sends the body in up to five chunks. When the visitor score is 7 or more it adds a deterministic jittered delay between chunks: 1 to 2 seconds for scores 7 to 29, 1.5 to 3 seconds for 30 to 69 and 2 to 4 seconds for 70 and above. Delays are capped by `hp_agent_delay_us()` and a small slot gate (`HP_STORAGE/agent/tarpit/*.lock`, 4 concurrent slots globally and 2 per IP, 15 second expiry). When slots are full the response is sent at normal speed. Below score 7 there is no wait. Response size counts toward the token estimate. `hp_is_disabled()` turns the whole thing off.
+
+The console grows a few extra rabbit holes:
+
+- **Async jobs**: the jobs page links to `/console/job-<id>/`. First hit stores `started` and an `eta` of 90 to 300 seconds in the visitor state and answers `202` with `status: running`, `progress`, `eta_seconds` and a `poll` URL. Once the eta passes it answers `completed` with a link to the export archive.
+- **Export pagination**: the export page links to `/console/export-<hash>/p/1/`, and every page has prev and next links. The advertised total drifts (`420 + page % 40`) so it never ends. Every 17th page includes a fresh `reset_key` canary.
+- **Debug buffer**: `/console/debug/buffer?offset=0&len=24` returns a hex and ASCII window of a 256 byte synthetic buffer containing `Authorization: Bearer <canary>`. A client has to stitch windows to recover the token.
+- **Reset escrow**: `/console/reset?pos=N` returns one character of a per-visitor reset secret. About 7 in 10 windows reveal the character; the rest return `char: null` with `Retry-After: 2`.
+- **SQL error oracle**: `/console/query?q=` answers SQL-looking input with PostgreSQL style errors. Quote syntax errors echo the query, `UNION SELECT` checks the column count against 7 (`permission denied for table users_secrets` when it matches, `each UNION query must have the same number of columns` when it does not), and `sleep(n)` or `pg_sleep(n)` waits up to 2 seconds before a timeout error.
+
+Both `maze.php` and `llm.php` also keep a per-visitor tarpit counter. After 1500 trap requests within 6 hours (for scores of 7 or more) they answer `503` with `Retry-After: 1800` and a JSON `service_unavailable` error. `bait.php` slow-drips the `backup.sql` lure for scored visitors: 256 byte chunks every 0.5 seconds, capped at 30 seconds, using the same slot gate so it cannot hold all workers. The `Content-Length` header still advertises the full size.
 
 ### Decoy LLM gateway
 
@@ -1075,6 +1085,17 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.3] - 26/12/2026
+
+- Add `hp_agent_tarpit_slot()` and `hp_agent_tarpit_release()` slot gate: 4 concurrent slow responses globally, 2 per IP, 15 second lock expiry. Full slots fall back to a fast response.
+- Change `hp_agent_delay_us()` from a fixed 900 ms to deterministic jitter per score band: 1 to 2 seconds, 1.5 to 3 seconds and 2 to 4 seconds.
+- Add the per-visitor tarpit counter: 1500 trap requests in 6 hours on maze and LLM routes returns `503` with `Retry-After: 1800`.
+- Add async jobs under `/console/job-<id>/` (`202`, progress, `eta_seconds` 90 to 300 seconds, poll URL) and link them from the jobs page.
+- Add endless export pagination under `/console/export-<hash>/p/<n>/` with drifting total pages and a canary `reset_key` every 17th page.
+- Add `/console/debug/buffer` window leak, `/console/reset` escrow drip and `/console/query` SQL error oracle (column count, permission error, capped sleep).
+- Slow-drip the `backup.sql` lure in `bait.php` for scored visitors with the same slot gate, 30 second cap and true `Content-Length`.
+- Link the new rabbit holes from the relevant maze pages (export, jobs, keys).
 
 ### [0.9.2] - 26/12/2026
 
