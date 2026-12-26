@@ -69,7 +69,7 @@ So this repo publishes a cleaned up public layer instead. You get aggregate data
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
 | AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen` |
-| Agent score | Dashboard | Calon and Agent AI counts, estimated tokens burned, top reasons with tooltips, filter Semua/Calon/Agent AI, click a row for the detail modal |
+| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal |
 | Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
@@ -652,10 +652,10 @@ Each reason counts once per visitor, and the total caps at 100. The thresholds a
 | Score | Class | Label |
 | --- | --- | --- |
 | 70-100 | `likely_ai` | Agent AI |
-| 7-69 | `candidate` | Calon |
+| 7-69 | `candidate` | Pra-agent |
 | 0-6 | not published | - |
 
-Older cached rows may still carry `agent` or `trapped`. The public whitelist recomputes the class from the score and maps both labels to Calon.
+Older cached rows may still carry `agent` or `trapped`. The public whitelist recomputes the class from the score and maps both labels to Pra-agent.
 
 ### What gets logged and published
 
@@ -671,14 +671,14 @@ Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counte
 
 The `Skor Agent AI` card on `/serangan/` shows:
 
-- Calon, Agent AI and total estimated token burn for the current 14 day window.
+- Pra-agent, Agent AI and total estimated token burn for the current 14 day window.
 - Up to 10 rows sorted by score then last seen. Each row has host ID, country, level tag, up to three reasons, request count, relative last active time and score. Hover a reason to see the full sentence.
-- A filter for Semua, Calon and Agent AI.
+- A filter for Semua, Pra-agent and Agent AI.
 - A modal when a row is clicked: score, level, requests, estimated tokens, maze depth, first seen, last active, and every reason with its weight and hint.
 
 ### Limits
 
-- 7 is a low bar on purpose. Two mild signals such as `timing_model` (2) and `non_browser_ua` (3) already cross it. Treat Calon as a lead, not a verdict.
+- 7 is a low bar on purpose. Two mild signals such as `timing_model` (2) and `non_browser_ua` (3) already cross it. Treat Pra-agent as a lead, not a verdict.
 - A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
 - The visitor key changes when the IP or user agent changes.
 - State cleanup happens in two places: the runtime prunes files older than 30 days on a 1 in 100 chance, and cron drops files older than 14 days while rebuilding the cache.
@@ -1042,13 +1042,13 @@ This project demonstrates:
 
 ### [0.9.0] - 26/12/2026
 
-- Add the behavioural agent score in `kijang/inc/agent-score.php`: visitor state under `HP_STORAGE/agent/`, signals for request timing, missing browser headers, non-browser user agent, bait paths, maze depth, text-only links, base64 hints, canary reuse, LLM calls and MCP handshakes. Levels: Calon (7-69) and Agent AI (70+).
+- Add the behavioural agent score in `kijang/inc/agent-score.php`: visitor state under `HP_STORAGE/agent/`, signals for request timing, missing browser headers, non-browser user agent, bait paths, maze depth, text-only links, base64 hints, canary reuse, LLM calls and MCP handshakes. Levels: Pra-agent (7-69) and Agent AI (70+).
 - Add `agent_scores` to the public API and WAF feed. Rows carry score, class, reasons with labels and hints, request count, estimated tokens, maze depth and hour rounded seen times.
 - Add per-visitor canary tokens in the `hp_canary_<slug>-<period>-<visitor>-<sig>` form. Reusing a valid token in a login, action, database login or LLM/MCP request logs `canary_reuse` and adds 6 to the visitor score.
 - Add the endless `/console/` maze with deterministic child paths, plain text and base64 links, per-visitor canary keys and a chunked delay up to 900 ms only when the score is 7 or more.
 - Add decoy LLM routes (`/v1/models`, `/v1/chat/completions`, `/v1/completions`, `/api/tags`, `/api/generate`, `/api/chat`) and a decoy MCP endpoint (`/mcp`, `/sse`) that records model, system prompt, user prompt, tool count and MCP `clientInfo`.
 - Add AI config lures: `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars` and `/.mcp.json`. `bait.php` accepts the new `AI Config` group and `.htaccess` lets `AGENTS.md` through.
-- Add the `Skor Agent AI` card on `/serangan/` with Calon and Agent AI totals, estimated token burn, reason tooltips, a Semua/Calon/Agent AI filter and a detail modal. Reason labels are short plain Malay phrases.
+- Add the `Skor Agent AI` card on `/serangan/` with Pra-agent and Agent AI totals, estimated token burn, reason tooltips, a Semua/Pra-agent/Agent AI filter and a detail modal. Reason labels are short plain Malay phrases.
 - Open all seven arcade games from level one, pick the game with `crc32(sid|bucket)`, add `progress.goal` and a game aware first command to the start message, and drop the poll wait from 60 seconds to 10.
 - Arcade near-miss checkpoint now always shows `need - 1 / need` with `One step short`, and the loop flag names a concrete next command.
 - Arcade card stats now show Agent AI, new sessions in 24 hours, active count with a gold accent, popular game, average play time, longest time, top level and average moves per session. `Jumlah move` is gone, and stalled rows read `dah berhenti`.
