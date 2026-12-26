@@ -47,9 +47,11 @@ So this repo publishes a cleaned up public layer instead. You get aggregate data
 | Dashboard | Zero dependency static client with sample fallback |
 | Detection | AI agent families with `named` or `behavior` confidence |
 | Agent score | Behavioural 0-100 score from request timing, headers, user agent, bait paths, maze depth, canary reuse, LLM and MCP calls |
-| AI traps | Endless `/console/` maze, decoy LLM gateway, decoy MCP server, AI config lures with per-visitor canary keys |
+| AI traps | Endless `/console/` maze, decoy LLM gateway, decoy MCP server, admin login chain, vendor questionnaire, AI config lures with per-visitor canary keys |
 | Arcade trap | Unbeatable game loop with dashboard session playback |
 | Tools | Pentest tool subtypes such as `tool_sqlmap` |
+| SIEM exports | Canary watchlist CSV, agent IOC CSV, STIX 2.1 bundle and per-host Sigma YAML |
+| Agent alerts | Optional cron webhook or Telegram alert when a host reaches Agent AI (70+) |
 | Canary token | Dead keys, fetch vs use, 30 day rotation, daily trend |
 | Breadcrumbs | Chained decoys, `robots.txt`, monthly rotated names |
 | Credentials | Fake wp-admin login, unlock hint, locked REST response |
@@ -69,7 +71,7 @@ So this repo publishes a cleaned up public layer instead. You get aggregate data
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
 | AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen` |
-| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal |
+| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal |
 | Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
