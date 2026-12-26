@@ -1162,6 +1162,10 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.14] - 27/12/2026
+
+- Zoomed Selangor map is interactive: mouse wheel zooms around the cursor (1x to 20x), drag pans, double-click zooms in, two-finger pinch works on touch screens, and a small hint shows the controls until first used. City dots, labels and lines keep constant screen size while zooming. `Kembali ke Malaysia` resets pan and zoom.
+
 ### [0.9.13] - 27/12/2026
 
 - Malaysia map state choropleth: `assets/malaysia-states.json` holds Natural Earth admin-1 outlines for 13 states and 3 federal territories projected to the Malaysia map space. Each state is filled with gold intensity from MY region hits (24h if present, else all time) with a faint boundary stroke, plus a `Negeri` legend toggle.
