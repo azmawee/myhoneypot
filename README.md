@@ -76,7 +76,7 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines drawn in a gold to cyan gradient (cyan dots, halo and badge text), interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
 | Bars | Dashboard | Every horizontal bar (lure table, trend funnel, agent score, analytics charts) shares the same `gold → cyan` gradient fill over a soft line track |
-| Heat map | Dashboard | One map combining origin (6h) and Cloudflare edge (24h) with no layer toggle. Gold dot = reached origin, larger fuchsia dot = blocked at edge (small gold core at centre when both exist), cyan MY marker with `MY` label, gold and fuchsia arcs to the server (two layers when both exist), tooltip shows both counts. Click the cyan MY marker, the legend button or `Fokus Malaysia` to switch to the Malaysia map built from Natural Earth outlines with `Semenanjung`, `Sabah`, `Sarawak` labels and context labels for `Thailand`, `Singapura`, `Indonesia` and `Brunei`. The Malaysia view overlays attack dots for MY (at the server marker) and neighbours SG/ID/TH/BN with counts, arcs to the server, tooltips, a `Jiran 24j` panel block and `edge 24j` stat. URL state `?map=my`; `?layer=edge` is ignored and shows the combined map |
+| Heat map | Dashboard | One map combining origin (6h) and Cloudflare edge (24h) with no layer toggle. Gold dot = reached origin, larger fuchsia dot = blocked at edge (small gold core at centre when both exist), cyan MY marker with `MY` label, gold and fuchsia arcs to the server (two layers when both exist), tooltip shows both counts. Click the cyan MY marker, the legend button or `Fokus Malaysia` to switch to the Malaysia map built from Natural Earth outlines with `Semenanjung`, `Sabah`, `Sarawak` labels and context labels for `Thailand`, `Singapura`, `Indonesia` and `Brunei`. The Malaysia view overlays attack dots for MY states (16 state and federal territory points from GeoLite2 region codes), neighbours SG/ID/TH/BN with counts, arcs to the server, tooltips, `Negeri 24j` and `Jiran 24j` panel blocks and an `edge 24j` stat. URL state `?map=my`; `?layer=edge` is ignored and shows the combined map |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
 Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
@@ -1161,6 +1161,13 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.10] - 26/12/2026
+
+- Add per-state Malaysian geolocation: `hp_events.region` stores ISO-3166-2 codes (for example `MY-10` Selangor) from a local GeoLite2-City.mmdb lookup when an event is written. New migration `2026-12-26_hp_region.sql`, backfill CLI `cli/db-backfill-region.php` for old rows from stored IPs, vendored pure-PHP MaxMind reader under `kijang/lib/mmdb/`.
+- Cron aggregates `map_regions` (6h, 24h, all time, per state) into the cache. Region aggregates are internal to the dashboard and not added to the public API payload.
+- Malaysia map view draws state dots for MY attacks, thin lines to the server marker and a `Negeri 24j` panel block. Edge data stays country level because Cloudflare does not provide region.
+- Decoy FPM example `open_basedir` includes `/mnt/vm/www/freebsd/geo/` so the decoy pool can read the local mmdb without network egress.
 
 ### [0.9.9] - 26/12/2026
 
