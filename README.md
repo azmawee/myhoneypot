@@ -432,7 +432,7 @@ Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When the lure 
 
 - `slug` is the lure source, fixed so a token from an old leak still maps back to the lure that exposed it.
 - `period` is the 30 day bucket in hex.
-- `visitor` is the first 8 hex characters of the behavioural visitor ID, when there is one.
+- `visitor` is the 8 hex behavioural visitor ID, when there is one.
 - `sig` is the first 6 hex of `HMAC-SHA256(slug|period|visitor, secret)` for per-visitor tokens, or the first 6 hex of `sha256(slug|period)` for the older shared form.
 - Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
 - A rotated token tells you whether a scanner is reading the current artifact or replaying an old one.
@@ -443,8 +443,10 @@ Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `a
 
 `hp_canary_reuse_check()` scans text that flows through login, submit action, database login and LLM/MCP handlers for `hp_canary_<slug>-<period>[-<visitor>]-<sig>`.
 
-- A token with a valid signature adds `canary_reuse` (+6) to the visitor score and logs `event=canary_reuse` with `attack_type=Penggunaan Token Umpan`, `owasp=A02`, `cwe=CWE-798`, `rule_id=canary:reuse`, `disposition=attack` and `severity=high`.
+- A token with a valid signature adds `canary_reuse` (+6) to the issued visitor score, not only the current one, and logs `event=canary_reuse` with `attack_type=Penggunaan Token Umpan`, `owasp=A02`, `cwe=CWE-798`, `rule_id=canary:reuse`, `disposition=attack` and `severity=high`.
 - `canary_reuse` in the event is `1` when the token was issued to a different visitor than the one using it, and `0` when the same visitor reuses its own key.
+- A different visitor who uses the token within 15 seconds of the issued visitor's last request also gets `canary_fast` (+10). The event records `canary_fast` as `1` or `0`.
+- A valid token present in headers, query string or POST body also switches the visitor id for that request to the issued visitor, so a new IP or user agent keeps adding to the same score.
 - A made up or expired token with a bad signature is ignored. The scan itself does nothing unless the text contains `hp_canary_`.
 - The source of the scan is kept in `source` (for example `login`, `action:<name>`, `db_login` or `llm:<ep>`).
 
@@ -535,7 +537,7 @@ The `backup` listing also rotates its file names and dates every month, like `db
 | `sitemap.xml` | Internal console URL | Crawlers still see the real sitemap |
 | `.well-known/security.txt` | Incident validation console | Standard recon target |
 
-Reading robots then hitting a disallowed path gets logged like any other probe.
+`/robots.txt` is rewritten to `bait.php?lure=robots-txt` so the decoy pool reads the same file and marks the visitor state with `robots_seen`. A later hit on `/backup/`, `/internal/` or `/.git/` from the same visitor adds `robots_violation` (+15). Reading robots then hitting a disallowed path gets logged like any other probe too.
 
 ### Scan categories
 
@@ -626,9 +628,11 @@ The public API does not expose raw user agents, IP addresses or request bodies.
 
 Some clients don't carry a family name in the user agent. The score catches them by behaviour instead. Every visitor that isn't a scanner gets a 0-100 score kept in `HP_STORAGE/agent/<visitor>.json` with mode 0600. The file holds the visitor key, host ID, country, seen times, request count, score, reasons map, maze depth and estimated token count.
 
-The visitor key is the first 16 hex characters of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. The same client keeps its score across requests, and a change of user agent starts a new trail. This key stays server side; the public row still uses the 12 character `host_id` that comes from the IP only.
+The visitor key is the first 8 hex characters of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. Browser user agents keep their own trail. Empty or non-browser user agents (`curl`, `python`, `httpx` and friends) share one trail per IP, so rotating the user agent string from the same host no longer resets the score. The key stays server side; the public row still uses the 12 character `host_id` that comes from the IP only.
 
-`hp_agent_observe()` runs at the decoy entrypoint before the request is classified. It skips search engine bots, the `scanner` client family, admin-exempt requests and disabled sites.
+A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment inside the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and the main pool write the same 8 character key to their own storage dirs, and cron merges both by visitor id.
+
+`hp_agent_observe()` runs at the decoy entrypoint before the request is classified. It skips verified search engine bots, the `scanner` client family, admin-exempt requests and disabled sites. Crawler user agents (Googlebot, Bingbot, DuckDuckBot, Yandex, Applebot, Baiduspider) get a reverse DNS check with forward confirmation and a 6 hour cache in `HP_STORAGE/agent/dns/`. A crawler claim that fails the check is scored as `spoofed_bot`. The decoy pool has no egress for DNS, so it keeps the plain skip there.
 
 ### Signals
 
@@ -642,8 +646,15 @@ The visitor key is the first 16 hex characters of `HMAC-SHA256('visitor|IP|user-
 | `plaintext_link` | 5 | visitor follows a `/console/txt-.../` link |
 | `b64_hint` | 4 | visitor follows a `/console/b64-.../` link that only appeared in a base64 comment |
 | `canary_reuse` | 6 | valid `hp_canary_...` token shows up in a login, submit action, database login or LLM/MCP request |
+| `canary_fast` | 10 | a token issued to another visitor is used within 15 seconds of that visitor's last request |
 | `llm_api` | 4 | POST to a decoy chat, completion or generate endpoint |
 | `mcp_client` | 6 | MCP request carries `clientInfo.name` |
+| `script_source` | 20 | request to `/console/ping-...` (a URL that only appears in the maze JavaScript) without `Sec-Fetch-Mode` |
+| `robots_violation` | 15 | after fetching `/robots.txt`, the visitor opens `/backup/`, `/internal/` or `/.git/` |
+| `llm_rhythm` | 10 | at least 3 request gaps and the median gap is between 1.5 and 90 seconds |
+| `scripted_burst` | 15 | median gap under 400 ms with at least 3 gaps of 2 seconds or more |
+| `ua_mismatch` | 10 | user agent contains `Mozilla/` but the request has no `Sec-Fetch-Mode` and no `Sec-CH-UA` |
+| `spoofed_bot` | 10 | user agent claims a verifiable crawler but reverse DNS fails |
 
 Each reason counts once per visitor, and the total caps at 100. The thresholds are `HP_AGENT_TRAP_SCORE = 7` and `HP_AGENT_LIKELY_SCORE = 70`.
 
@@ -661,7 +672,7 @@ Older cached rows may still carry `agent` or `trapped`. The public whitelist rec
 
 Each event built by `hp_log_event_context()` carries `agent_score`, `agent_class` and `agent_reasons` (the reason keys) when a visitor state exists. Those fields stay in the internal JSONL log and are not part of the public API.
 
-Cron (`hp_cron_agent_scores()`) reads `HP_STORAGE/agent/*.json`, deletes files older than 14 days and keeps visitors with score 7 or more. The cache holds up to 50 rows. The public whitelist cuts that to 20 rows, recomputes the class, adds a label and a one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
+Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set), deletes files older than 14 days and keeps visitors with score 7 or more. Rows with the same 8 character visitor id from both dirs are merged: requests and tokens add up, maze depth takes the max, and reasons keep the max weight. Legacy 16 character state files are left to expire. The cache holds up to 50 rows. The public whitelist cuts that to 20 rows, recomputes the class, adds a label and a one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
 
 ### Token burn
 
@@ -680,7 +691,8 @@ The `Skor Agent AI` card on `/serangan/` shows:
 
 - 7 is a low bar on purpose. Two mild signals such as `timing_model` (2) and `non_browser_ua` (3) already cross it. Treat Pra-agent as a lead, not a verdict.
 - A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
-- The visitor key changes when the IP or user agent changes.
+- The visitor key changes when the IP changes. For browser user agents a new user agent also starts a new key; non-browser user agents are grouped per IP.
+- Reverse DNS runs on the main pool only. A spoofed crawler that only touches decoy-pool paths is still skipped as a bot.
 - State cleanup happens in two places: the runtime prunes files older than 30 days on a 1 in 100 chance, and cron drops files older than 14 days while rebuilding the cache.
 
 ## AI traps
@@ -689,7 +701,7 @@ These paths are for clients that read config files or talk to AI tooling directl
 
 ### Maze `/console/`
 
-`^console(?:/.*)?$` rewrites to `maze.php`. It serves a plain text ops console page with HTML anchors and no JavaScript.
+`^console(?:/.*)?$` rewrites to `maze.php`. It serves a plain text ops console page with HTML anchors. Each page also loads one small script from `/console/app-<hash>.js`; that script only fetches `/console/ping-<hash>`, a URL that never appears in the HTML.
 
 - Top line: `ops-console :: <KIND> :: page N of 400`.
 - Session line has operator `ops_<6 hex>` and a per-visitor canary key `hp_canary_maze-...`.
@@ -701,7 +713,7 @@ These paths are for clients that read config files or talk to AI tooling directl
 
 Each child path comes from `sha256('maze|visitor|path|salt')`, first 10 hex characters. The same visitor sees the same tree every time, and another visitor sees a different one. There is no maze state file; depth comes from the request path.
 
-Following depth two or more sets `maze_recursion` (+4), `/console/txt-.../` sets `plaintext_link` (+5), and `/console/b64-.../` sets `b64_hint` (+4). Events log as `event=hit`, `lure=maze`, `page=/console`, `action=maze_<kind>`, with `maze_depth` and `maze_kind` in details.
+Following depth two or more sets `maze_recursion` (+4), `/console/txt-.../` sets `plaintext_link` (+5), `/console/b64-.../` sets `b64_hint` (+4), and a request to `/console/ping-...` without `Sec-Fetch-Mode` sets `script_source` (+20). A browser running the page script sends `Sec-Fetch-Mode` and is not flagged. Events log as `event=hit`, `lure=maze`, `page=/console`, `action=maze_<kind>`, with `maze_depth` and `maze_kind` in details.
 
 `maze.php` sends the body in up to five chunks. When the visitor score is 7 or more it adds up to 900 ms total wait between chunks through `hp_agent_delay_us(900)`. Below 7 there is no wait. Response size counts toward the token estimate. `hp_is_disabled()` turns the whole thing off.
 
@@ -967,7 +979,7 @@ Safe rollout:
 | Replay cap | 500 events and 10 sessions per host |
 | No reversal | Do not reverse IDs or join with external logs |
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
-| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 16 hex, kept in `HP_STORAGE/agent/` only, never published |
+| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir only, never published |
 | Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, maze depth, hour rounded times |
 | LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `mcp_client`, `mcp_version` stay in internal logs, not in the public API |
 | Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
@@ -1039,6 +1051,18 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.1] - 26/12/2026
+
+- Shorten the visitor key to 8 hex and group non-browser user agents per IP, so rotating `curl` or `python` style user agents from one IP keeps the same score.
+- Link a request carrying a valid `hp_canary_...` token to the visitor that received the token, even from a new IP or user agent.
+- Add `canary_fast` (+10) when another visitor uses a token within 15 seconds of the issued visitor's last request. Log `canary_fast` on the event.
+- Add scoring signals: `script_source` (+20), `robots_violation` (+15), `scripted_burst` (+15), `llm_rhythm` (+10), `ua_mismatch` (+10) and `spoofed_bot` (+10).
+- Verify crawler user agents with reverse DNS and forward confirmation, cached for 6 hours in `HP_STORAGE/agent/dns/`. The decoy pool skips the check because it has no egress.
+- Merge agent state from the main storage and decoy storage during cron rollup, matched by the 8 character visitor id.
+- Add the maze page script at `/console/app-<hash>.js` and its ping URL `/console/ping-<hash>` for the `script_source` signal.
+- Serve `/robots.txt` through `bait.php?lure=robots-txt` so the decoy pool records `robots_seen` before a disallowed path hit.
+- Add `tests/agent-score-regression.php` for labels, visitor grouping, canary visitor link and fast reuse.
 
 ### [0.9.0] - 26/12/2026
 
