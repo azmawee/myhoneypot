@@ -75,6 +75,7 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
+| Heat map | Dashboard | World map with animated cyan `MY / SERVER` marker. Click the marker, the legend button or `Fokus Malaysia` to switch the same panel to a Malaysia map with MY hit counts, top MY sources, MY agent scores and recent MY attack types. URL state `?map=my`, Escape or `Kembali ke dunia` returns to the world map |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
 Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
@@ -1154,6 +1155,15 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.6] - 26/12/2026
+
+- Add `Fokus Malaysia` button in the heat map header and a clickable `Malaysia / server` legend entry.
+- Make the `MY / SERVER` marker clickable, keyboard accessible and animated with a pulsing cyan ring. Hover and focus highlight the marker and label.
+- Add in-panel Malaysia view (`assets/malaysia-map.svg`): switches the heat map background, hides the world SVG, and shows MY stats (6h, 24h, all time, critical 6h), top MY sources, MY agent scores and recent MY attack types, or an empty message when there is no MY data.
+- Update the panel title to `Heat map Malaysia` and the button to `Kembali ke dunia` while open. URL state uses `?map=my`; browser back, Escape and the button all close the view. Focus returns to the trigger.
+- Use cyan `#38d6ff` for the MY marker, ring, legend dot, button and Malaysia view accents, separate from gold attack dots.
+- Add `data-my` JSON on the heat map and respect `prefers-reduced-motion` for the new animations.
 
 ### [0.9.5] - 26/12/2026
 
