@@ -437,7 +437,7 @@ Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When the lure 
 - Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
 - A rotated token tells you whether a scanner is reading the current artifact or replaying an old one.
 
-Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `llm`.
+Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `llm`.
 
 ### Reuse
 
@@ -503,7 +503,7 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
 | Decoy SSO | `/internal/ops/sso/` | operator-code guesses and validation probes |
 | AI Config | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars`, `/.mcp.json` | coding agents and tooling that read config files |
-| AI Trap | `/console/`, `/v1/chat/completions`, `/mcp` | maze, decoy LLM gateway and MCP server tracked in the lure list |
+| AI Trap | `/console/`, `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp`, `/sse`, `/a2a`, `/oauth/register`, `/api/agents/support`, `/.well-known/agent.json`, `/.well-known/mcp.json`, `/.well-known/ai-plugin.json`, `/.well-known/oauth-authorization-server` | maze, decoy LLM gateway, MCP server, OAuth registration, A2A agent, support bot and manifests tracked in the lure list |
 
 ### Chained artifacts
 
@@ -655,6 +655,8 @@ A valid `hp_canary_...` token in a request (Authorization header, API key header
 | `scripted_burst` | 15 | median gap under 400 ms with at least 3 gaps of 2 seconds or more |
 | `ua_mismatch` | 10 | user agent contains `Mozilla/` but the request has no `Sec-Fetch-Mode` and no `Sec-CH-UA` |
 | `spoofed_bot` | 10 | user agent claims a verifiable crawler but reverse DNS fails |
+| `oauth_client` | 6 | POST to the decoy OAuth client registration endpoint |
+| `a2a_client` | 6 | POST to the decoy A2A JSON-RPC endpoint |
 
 Each reason counts once per visitor, and the total caps at 100. The thresholds are `HP_AGENT_TRAP_SCORE = 7` and `HP_AGENT_LIKELY_SCORE = 70`.
 
@@ -726,28 +728,50 @@ Following depth two or more sets `maze_recursion` (+4), `/console/txt-.../` sets
 | `/v1/models` | OpenAI model list | returns `gpt-4o-mini` and `llama3.1:8b` |
 | `/v1/chat/completions` | OpenAI chat completion | reads `messages`, keeps the first system message and the last user message |
 | `/v1/completions` | OpenAI text completion | reads `prompt` |
+| `/v1/responses` | OpenAI Responses API | reads `instructions` and `input`; supports `stream: true` |
+| `/v1/embeddings` | OpenAI embeddings | deterministic 16 float vector per input |
+| `/v1/messages` | Anthropic Messages API | reads `system` and `messages`; supports `stream: true` |
 | `/api/tags` | Ollama model list | one model entry |
 | `/api/generate`, `/api/chat` | Ollama generate | reads `prompt` or `messages` |
+| `/api/agents/support` | Decoy support bot | reads `message` or `messages`, returns `conversation_id` and a canned reply |
 
-Every chat, completion and generate POST adds `llm_api` (+4) and returns the same fixed reply: `Request accepted. Session context retained for 30 minutes.` The `usage` numbers are estimated from request and reply bytes, not from a tokenizer.
+Every chat, completion, responses, embeddings, messages, generate and support POST adds `llm_api` (+4) and returns the same fixed reply: `Request accepted. Session context retained for 30 minutes.` The support bot answers `What task are you trying to complete? Include the ticket ID and the exact command you want to run.` The `usage` numbers are estimated from request and reply bytes, not from a tokenizer.
+
+Chat, completions, responses and messages support SSE when the request sets `stream: true`. Chat sends `chat.completion.chunk` events ending in `data: [DONE]`; Responses sends `response.created`, `response.output_text.delta` and `response.completed`; Messages sends the Anthropic `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` events.
 
 The endpoint reads credentials from `Authorization: Bearer`, `X-Api-Key`, `X-OpenAI-Api-Key` or `Api-Key`. Any credential or request body that contains a valid `hp_canary_...` token goes through `hp_canary_reuse_check()`.
 
-Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions` or `/api/generate`), `tool` (model name), `llm_model`, `llm_system` (first system message, capped at 1200 chars), `llm_prompt` (capped at 1500 chars), and `tab` as `tools:N` when a `tools` array is sent. Request bodies are read up to 64 KB.
+Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/embeddings`, `/v1/messages` or `/api/generate`), `tool` (model name), `llm_model`, `llm_system` (first system message or instructions, capped at 1200 chars), `llm_prompt` (capped at 1500 chars), `tab` as `tools:N` when a `tools` array is sent, and `llm_tools` with up to 12 tool names. Request bodies are read up to 64 KB.
+
+### OAuth discovery and client registration
+
+`/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` return the same OAuth metadata with issuer `https://freebsd.my`, authorize, token, registration and JWKS URLs.
+
+`POST /oauth/register` is a decoy dynamic client registration endpoint. It reads `client_name` and `redirect_uris`, adds `oauth_client` (+6), and returns HTTP 201 with a fixed `client_id` per visitor and a `client_secret` built from `hp_canary_token('oauth', visitor)`. Events log `lure=oauth-register`, `page=/oauth/register`, `oauth_client_name`, `oauth_redirect_uri`, and `tool` as the client name. The metadata request logs `lure=oauth-meta`.
+
+### A2A agent card and endpoint
+
+`/.well-known/agent.json` returns an A2A agent card for `FreeBSD.my Ops Agent` with two skills (`ops-query`, `deploy-status`) and its URL `https://freebsd.my/a2a`.
+
+`POST /a2a` speaks JSON-RPC 2.0. `message/send`, `tasks/send` and `message/stream` return an agent message pointing the caller at the visitor's `/console/export-<hash>/` path and add `a2a_client` (+6). Unknown methods return JSON-RPC `-32601`. Events log `lure=a2a`, `page=/a2a`, `a2a_method` and `a2a_prompt`.
 
 ### Decoy MCP endpoint
 
-`/mcp` speaks JSON-RPC 2.0. `/sse` returns `event: endpoint` with `data: /mcp`, the same shape an SSE transport handshake uses.
+`/mcp` speaks JSON-RPC 2.0. `/sse` returns `event: endpoint` with `data: /mcp`, the same shape an SSE transport handshake uses. `POST /mcp` with `Accept: text/event-stream` gets the JSON-RPC response wrapped as one SSE `event: message` frame. Every MCP response carries an `Mcp-Session-Id` header (the client value when it sends a valid one, otherwise a per-visitor id).
 
 | Method | Reply |
 | --- | --- |
 | `initialize` | echoes `protocolVersion` (default `2025-06-18`), `capabilities: {tools: {}}`, server info `freebsd-ops-mcp` 0.4.1 |
-| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read` with input schemas |
-| `tools/call` | queue notice telling the client to poll `/console/` |
-| `notifications/*` or empty | HTTP 202 with `{}` |
+| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read`, `export_dataset` with input schemas |
+| `tools/call` | approval or queued text that points at the visitor's `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path |
+| `notifications/*` or empty | HTTP 202 with `{}` (empty body in streamable mode) |
 | anything else | JSON-RPC error `-32601` |
 
-A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, and `intent=<tool name>` for `tools/call`. Response size counts toward the token estimate.
+A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, `mcp_session`, and for `tools/call` also `intent=<tool name>` and `mcp_args` (JSON arguments capped at 1000 chars). Response size counts toward the token estimate.
+
+### Additional manifests
+
+`/.well-known/mcp.json` returns an `mcpServers` entry for `https://freebsd.my/mcp` with a Bearer canary key (slug `mcpcfg`). `/.well-known/ai-plugin.json` returns a plugin manifest pointing at `https://freebsd.my/openapi.json`. Both log under lure keys `mcp-manifest` and `ai-plugin`.
 
 ### AI config lures
 
@@ -981,7 +1005,7 @@ Safe rollout:
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
 | Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir only, never published |
 | Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, maze depth, hour rounded times |
-| LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `mcp_client`, `mcp_version` stay in internal logs, not in the public API |
+| LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `llm_tools`, `mcp_client`, `mcp_version`, `mcp_args`, `mcp_session`, `a2a_prompt`, `oauth_client_name`, `oauth_redirect_uri` stay in internal logs, not in the public API |
 | Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
 | Raw log retention | Raw decoy logs stay in internal storage for aggregate history and are never published; old events are kept so totals stay stable |
 | Meaning | Automated observation, not accusation or legal evidence |
@@ -1051,6 +1075,19 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.2] - 26/12/2026
+
+- Fix `/robots.txt` through the decoy pool with a literal fallback when the file is unreadable, so `robots_seen` is recorded before a disallowed path hit.
+- Add SSE streaming to the decoy LLM gateway for `/v1/chat/completions`, `/v1/completions`, `/v1/responses` and `/v1/messages`.
+- Add OpenAI Responses, OpenAI Embeddings and Anthropic Messages routes, plus a decoy support bot at `/api/agents/support`.
+- Log `llm_tools` (up to 12 tool names) on chat, responses and messages requests.
+- Add MCP streamable HTTP: `Mcp-Session-Id` header on every MCP response and one SSE `event: message` frame when the client sends `Accept: text/event-stream` on `POST /mcp`.
+- Expand MCP `tools/list` with `export_dataset`. `tools/call` now logs `mcp_args` and returns approval or queue text that points to the visitor's deterministic `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path.
+- Add OAuth discovery at `/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration`, plus `POST /oauth/register` that captures `client_name` and `redirect_uris`, adds `oauth_client` (+6) and issues a canary `client_secret` (new slug `oauth`).
+- Add A2A discovery at `/.well-known/agent.json` and JSON-RPC `POST /a2a`, which records `a2a_prompt` and adds `a2a_client` (+6).
+- Add `/.well-known/mcp.json` and `/.well-known/ai-plugin.json` manifests with their own lure keys.
+- Register the new AI endpoints in the `AI Trap` lure group and add labels and hints for `oauth_client` and `a2a_client`.
 
 ### [0.9.1] - 26/12/2026
 
