@@ -40,7 +40,7 @@ require_once $root . '/kijang/inc/bootstrap.php';
 hp_agent_test_assert(hp_agent_class_label('candidate') === 'Pra-agent', 'candidate maps to Pra-agent');
 hp_agent_test_assert(hp_agent_class_label('trapped') === 'Pra-agent', 'legacy trapped maps to Pra-agent');
 hp_agent_test_assert(hp_agent_reason_label('mcp_client') === 'Cuba Sambung MCP', 'mcp_client label');
-foreach (['script_source', 'robots_violation', 'llm_rhythm', 'scripted_burst', 'ua_mismatch', 'spoofed_bot', 'canary_fast', 'a2a_client', 'oauth_client'] as $reason) {
+foreach (['script_source', 'robots_violation', 'llm_rhythm', 'scripted_burst', 'ua_mismatch', 'spoofed_bot', 'canary_fast', 'a2a_client', 'oauth_client', 'admin_chain'] as $reason) {
     hp_agent_test_assert(hp_agent_reason_label($reason) !== $reason, $reason . ' has a label');
     hp_agent_test_assert(hp_agent_reason_hint($reason) !== '', $reason . ' has a hint');
 }
