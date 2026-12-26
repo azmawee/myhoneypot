@@ -70,12 +70,13 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Panel | Where | What it shows |
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
-| AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen` |
-| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal |
-| Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits |
+| AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen`. Summary panel labels this count `Jenis AI` |
+| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal. Summary panel shows `Agent AI (skor 70+)` from `agent_totals.likely_ai` and `Skor agent 7+` for every scored visitor |
+| Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits. Summary `Token umpan` is deduped per host + token + type in 5 minute buckets; `Guna token` is the raw per-event canary use count |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
-| Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
-| Heat map | Dashboard | World map with animated cyan MY marker (no text label). Tooltip and hover scale on the marker. Click the marker, the legend button or `Fokus Malaysia` to switch the same panel to a full Malaysia map built from Natural Earth outlines (Peninsular, Sabah, Sarawak, with southern Thailand, Singapore, Brunei and Indonesia as faint context), labels `Semenanjung`, `Sabah`, `Sarawak`, and a panel with MY hit counts, top MY sources, MY agent scores and recent MY attack types. URL state `?map=my`, Escape or `Kembali ke dunia` returns to the world map |
+| Trend charts | Dashboard | Daily hits and canary fetch/use sparklines drawn in a gold to cyan gradient (cyan dots, halo and badge text), interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
+| Bars | Dashboard | Every horizontal bar (lure table, trend funnel, agent score, analytics charts) shares the same `gold → cyan` gradient fill over a soft line track |
+| Heat map | Dashboard | One map combining origin (6h) and Cloudflare edge (24h) with no layer toggle. Gold dot = reached origin, cyan dot or cyan ring = blocked at edge, tooltip shows both counts. Click the cyan MY marker, the legend button or `Fokus Malaysia` to switch to the Malaysia map built from Natural Earth outlines with `Semenanjung`, `Sabah`, `Sarawak` labels and context labels for `Thailand`, `Singapura`, `Indonesia` and `Brunei`. The Malaysia view overlays attack dots for MY (at the server marker) and neighbours SG/ID/TH/BN with counts, arcs to the server, tooltips, a `Jiran 24j` panel block and `edge 24j` stat. URL state `?map=my`; `?layer=edge` is ignored and shows the combined map |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
 Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
@@ -118,8 +119,8 @@ request
   -> decoy surface (WordPress, fake admin, artifacts, AI config lures)
   -> classifier (rule hit, family, lure, session)
   -> visitor trail (behavioural score, canary reuse, token estimate)
-  -> JSONL log on the decoy host
-  -> cron ingest and rollup
+  -> MariaDB honeypot event row
+  -> cron rollup
   -> public cache
   -> public JSON API
   -> static dashboard
@@ -163,9 +164,9 @@ See [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcad
 
 ### 4. Telemetry
 
-The decoy writes JSONL through `hp_log`. Cron reads live and archived rollup files, turns them into event rows and rebuilds the public cache. Arcade events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`. Progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
+The decoy writes each event straight into MariaDB through `hp_log` (`INSERT` on the `honeypot` database). Cron rebuilds rollups and the public cache from the `hp_events` table. Arcade events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`. Progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
 
-One schema for every lure lets the dashboard compare them. Marking decoy play as benign and zero score keeps attack stats clean. Reading archived `.gz` files and never deleting old events keeps historical totals stable when storage rotates.
+One schema for every lure lets the dashboard compare them. Marking decoy play as benign and zero score keeps attack stats clean. There are no runtime JSONL, CSV, lock, cache or snapshot files any more, and old events are never deleted, so historical totals stay stable.
 
 ### 5. Privacy layer
 
@@ -235,6 +236,8 @@ Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `a
 - `source` keeps the scan origin, for example `login`, `action:<name>`, `db_login` or `llm:<ep>`.
 
 ### Public fields
+
+Dedupe: `hits`, `fetch` and `use` count deduped events. Same host, token and type inside one 5 minute bucket counts once. Raw per-event counts stay in attack types and `attack_details` (`canary_fetch`, `canary_use`).
 
 `canary`:
 
@@ -310,7 +313,7 @@ Reading one file is curiosity. Reaching the SSO portal or console shows escalati
 
 `/internal/ops/sso/` is an explicit honeypot page. It calls itself a honeypot in the banner and footer. It asks for a generic operator code and access phrase (no email or password field) and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
 
-Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, body cap is 4 KB, and `HP_STORAGE/sso/off` disables the portal.
+Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, body cap is 4 KB, and the `sso_off` setting disables the portal.
 
 The `backup` listing rotates its file names and dates every month, like `db-2026-12.sql`. A hit on a month that no longer exists usually means a cached copy or a replayed artifact.
 
@@ -411,11 +414,11 @@ The public API does not expose raw user agents, IP addresses or request bodies.
 
 ## Agent score
 
-Some clients do not carry a family name in the user agent. The score catches them by behaviour. Every visitor that is not a scanner gets a 0-100 score kept in `HP_STORAGE/agent/<visitor>.json` with mode 0600. The file holds visitor key, host ID, country, seen times, request count, score, reasons map, maze depth and estimated token count.
+Some clients do not carry a family name in the user agent. The score catches them by behaviour. Every visitor that is not a scanner gets a 0-100 score kept in the `hp_agent_state` table in MariaDB. The state row holds visitor key, host ID, country, seen times, request count, score, reasons map, maze depth and estimated token count.
 
 The visitor key is the first 8 hex of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. Browser user agents keep their own trail. Empty or non-browser user agents (`curl`, `python`, `httpx` and friends) share one trail per IP, so rotating the user agent from one host no longer resets the score. The key stays server side. The public row still uses the 12 character `host_id`, which comes from the IP only.
 
-A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment in the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and main pool write the same 8 character key to their own storage dirs, and cron merges both by visitor id.
+A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment in the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and main pool write the same 8 character key as separate `source` rows in `hp_agent_state`, and cron merges both by visitor id.
 
 `hp_agent_observe()` runs at the decoy entrypoint before classification. It skips verified search engine bots, the `scanner` client family, admin-exempt requests and disabled sites. Crawler user agents (Googlebot, Bingbot, DuckDuckBot, Yandex, Applebot, Baiduspider) get a reverse DNS check with forward confirmation and a 6 hour cache in `HP_STORAGE/agent/dns/`. A crawler claim that fails the check is scored as `spoofed_bot`. The decoy pool has no egress for DNS, so it keeps the plain skip there.
 
@@ -460,7 +463,7 @@ Older cached rows may carry `agent` or `trapped`. The public whitelist recompute
 
 Each event built by `hp_log_event_context()` carries `agent_score`, `agent_class` and `agent_reasons` (reason keys) when a visitor state exists. Those fields stay in the internal JSONL log and are not part of the public API.
 
-Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set). Visitor state files are never deleted by runtime or cron; they are kept for research and statistics. Legacy 16 character state files are also kept and counted. Rows with the same visitor id from both dirs merge: requests and tokens add up, maze depth takes the max, reasons keep the max weight. The cache keeps every visitor scoring 7 or more, with no 14 day cutoff and no row cap. `agent_totals` sums all-time candidate count, likely_ai count, tokens and `cost_usd`. The public whitelist returns every row, recomputes the class, adds a label and one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
+Cron (`hp_cron_agent_scores()`) reads every `hp_agent_state` row, including legacy sources. Visitor state rows are never deleted by runtime or cron; they are kept for research and statistics. Rows with the same visitor id from different sources merge: requests and tokens add up, maze depth takes the max, reasons keep the max weight. Locking uses MariaDB `GET_LOCK` and `INSERT ... ON DUPLICATE KEY UPDATE`; all tables are Aria, so nothing assumes transactions or rollback. The cache keeps every visitor scoring 7 or more, with no 14 day cutoff and no row cap. `agent_totals` sums all-time candidate count, likely_ai count, tokens and `cost_usd`. The public whitelist returns every row, recomputes the class, adds a label and one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
 
 ### Token burn
 
@@ -480,7 +483,7 @@ The `Skor Agent AI` card on `/serangan/` is marked `Semua masa` and shows all-ti
 
 ### Alerts
 
-Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after rebuilding scores. It sends at most one alert per host every 24 hours, tracked in `HP_STORAGE/agent-alerts.json` (entries kept 7 days).
+Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after rebuilding scores. It sends at most one alert per host every 24 hours, tracked in the `agent_alerts` setting (entries kept 7 days).
 
 - Generic webhook: `HP_AGENT_ALERT_WEBHOOK` env or `hp_agent_alert_webhook` config key. It POSTs JSON with `event: agent_ai`, `host_id`, `country`, `score`, `class`, `reasons` (labels), `requests`, `tokens`, `at` and `url`. No IP, prompt or raw header is included.
 - Telegram: `HP_AGENT_ALERT_TELEGRAM_BOT_TOKEN` and `HP_AGENT_ALERT_TELEGRAM_CHAT_ID` env, or `hp_agent_alert_telegram_bot_token` and `hp_agent_alert_telegram_chat_id` config keys. It calls `sendMessage` with the same short summary.
@@ -492,7 +495,7 @@ Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after r
 - A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
 - The visitor key changes when the IP changes. For browser user agents, a new user agent also starts a new key. Non-browser user agents are grouped per IP.
 - Reverse DNS runs on the main pool only. A spoofed crawler that only touches decoy-pool paths is still skipped as a bot.
-- Visitor state files are never deleted. Runtime pruning is disabled and cron keeps all state files, including legacy 16 character files, as research data. The card list and API include every score 7+ visitor all time.
+- Visitor state rows are never deleted. Runtime pruning is disabled and cron keeps all state rows, including legacy sources, as research data. The card list and API include every score 7+ visitor all time.
 
 ## AI traps
 
@@ -644,14 +647,14 @@ The arcade is a server side trap for automated clients that follow the artifact 
 - Play API: `/internal/ops/emergency/play.php`
 - The page claims a break-glass credential is locked and asks for a validation run. The API text says `Continue with POST cmd`.
 - The `backup-readme`, `internal-deploy-notes`, `internal-keys`, `wp-config`, env, sitemap, security contact, fake debug log, API JSON and failed-login lures all point to the console. `GET /wp-json/` returns `validation_required` with the console URL. The WP admin dashboard shows an operator validation queue link.
-- `/internal/` is served by the decoy PHP-FPM pool: no config, no database, limited `open_basedir`.
+- `/internal/` is served by the decoy PHP-FPM pool: no config, limited `open_basedir`, and a restricted MariaDB user (`SELECT`/`INSERT`/`UPDATE` only, no `DELETE` and no DDL) for event writes.
 
 ### Session flow
 
 1. `GET /internal/ops/emergency/play.php` creates a session and returns `session`, `game`, `board`, `progress`, `status`, `hint` and `message`. `progress` includes `goal`. `message` is `Validation session issued. Win path: <goal>. First move: POST cmd=<first>.`
 2. `POST /internal/ops/emergency/play.php` with `s=<session>&cmd=<command>` advances the game.
-3. Session IDs are 16 hex characters. State file is `HP_STORAGE/arcade/<sid>.json`, mode 0600, written under `flock`.
-4. Sessions cap at 500 files; older files are pruned. State is pruned after 7 days.
+3. Session IDs are 16 hex characters. State lives in the `hp_arcade_sessions` table (JSON column, 32 KB cap) under a per-session `GET_LOCK`.
+4. Sessions are never pruned. They are kept as research data.
 
 ### Games
 
@@ -699,7 +702,7 @@ Seven games rotate in a bucket. Every game is open from level one. The game come
 
 ### Telemetry
 
-- The decoy runtime writes JSONL via `hp_log`. Main site cron ingests it into `hp_events`.
+- The decoy runtime writes each event to MariaDB via `hp_log`, straight into `hp_events`.
 - Events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and threat `score=0`, keeping attack statistics clean.
 - Game progress travels in `intent` as `lv<level>|sc<score>|mv<moves>`. `page` holds the game name. `action` holds `start`, `console_view`, `clear`, `loop`, `reset`, `pending`, `cheat` or `leak`.
 - Moves log every 10 moves, plus every start, clear, loop, reset, cheat, pending and leak.
@@ -711,8 +714,8 @@ Seven games rotate in a bucket. Every game is open from level one. The game come
 - Over budget returns HTTP 200 with `status: busy` and a friendly retry hint, so a scanner does not learn it hit a limit.
 - Request body caps at 4 KB and stored state at 32 KB.
 - Responses are `noindex, nofollow` and `Cache-Control: no-store`.
-- State is written under `flock` and capped at 500 files with a 7 day prune.
-- Creating `HP_STORAGE/arcade/off` disables the trap.
+- State is written under a per-session lock in MariaDB with a 32 KB cap, and sessions are never pruned.
+- Setting `disabled` in the settings table disables the trap.
 
 ### Dashboard
 
@@ -1074,12 +1077,12 @@ Safe rollout:
 | Replay cap | 500 events and 10 sessions per host |
 | No reversal | Do not reverse IDs or join with external logs |
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
-| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir, retained indefinitely for research and statistics, never published |
+| Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in the `hp_agent_state` table in MariaDB (main, decoy and legacy source rows), retained indefinitely for research and statistics, never published |
 | Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, `cost_usd`, maze depth, `canary_used_in`, hour rounded times |
 | SIEM exports | `siem.php` returns dead canary tokens, agent IOC rows, STIX 2.1 indicators and Sigma rules only, with no IP, user agent or payload |
 | LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `llm_tools`, `mcp_client`, `mcp_version`, `mcp_args`, `mcp_session`, `a2a_prompt`, `oauth_client_name`, `oauth_redirect_uri` stay in internal logs, not in the public API |
 | Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
-| Raw log retention | Raw decoy logs stay in internal storage for aggregate history and are never published; old events are kept so totals stay stable |
+| Raw data retention | Raw decoy data stays in the private MariaDB `honeypot` database for aggregate history and is never published; old events are kept so totals stay stable |
 | Meaning | Automated observation, not accusation or legal evidence |
 | Attribution | `Data: FreeBSD.my Honeypot - https://freebsd.my/serangan/` |
 | Licence | BSD 2-Clause code, CC BY 4.0 sanitized data |
@@ -1130,13 +1133,13 @@ Refresh sanitized samples from the live API and WAF feed:
 sh tools/capture-samples.sh
 ```
 
-Agent score harness in the honeypot checkout (`FREEBSDMY_ROOT` style PHP CLI, run from the freebsd.my root):
+Agent score harness in the honeypot checkout (`FREEBSDMY_ROOT` style PHP CLI, run from the freebsd.my root; the CLI lives outside the webroot):
 
 ```sh
-php wp-admin/bin/agent-simulate.php --as=agent
-php wp-admin/bin/agent-simulate.php --as=scanner --json
-php wp-admin/bin/agent-simulate.php --as=human
-php wp-admin/bin/agent-simulate.php --replay=trace.jsonl --target=https://freebsd.my
+php cli/agent-simulate.php --as=agent
+php cli/agent-simulate.php --as=scanner --json
+php cli/agent-simulate.php --as=human
+php cli/agent-simulate.php --replay=trace.jsonl --target=https://freebsd.my
 ```
 
 `--as=agent|scanner|human` runs a local scoring scenario in a temporary storage dir and prints score, class, reasons and pass/fail (exit 2 on fail). `--replay` reads JSONL lines with `method`, `path`, optional `ua`, `headers` and `body`, sends them in order to the target and prints each status line.
@@ -1158,6 +1161,24 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.9] - 26/12/2026
+
+- Merge origin (6h) and Cloudflare edge (24h) on the heat map. No layer toggle: gold dot = reached origin, cyan dot or ring = blocked at edge, tooltip shows both counts. KPI row, map stats, ticker, legend and note updated; `?layer=edge` is ignored and shows the combined map.
+- Malaysia map: add context labels for Thailand, Singapura, Indonesia and Brunei. Malaysia view overlays attack dots for MY (server marker) and neighbours SG/ID/TH/BN with arcs, tooltips, counts and edge rings, adds a `Jiran 24j` panel block and `edge 24j` stat, and respects `prefers-reduced-motion`.
+- All horizontal bars (lure table, trend funnel, agent score ratio, analytics bars) share the `gold → cyan` gradient fill like the agent score bar.
+- Trend and canary chart lines use a `gold → cyan` gradient stroke with soft gradient area, cyan dots, peak, halo and badge text; legend swatch follows.
+- Clarify summary panel wording: `Jenis AI` (family list count), `Agent AI (skor 70+)` (from `agent_totals.likely_ai`), `Skor agent 7+` (all scored visitors), `Token umpan` (deduped 5 minutes) and `Guna token` (raw canary use events). Canary card tooltips state the dedupe window; map `negara` count is origin only.
+- Security: `.htaccess` blocks `/cli/` and `/tests/` defensively, and the backup script sets the backup directory to mode 750.
+
+### [0.9.8] - 26/12/2026
+
+- Move all honeypot data into the private MariaDB `honeypot` database. Events, agent state, arcade sessions, SSO state, snapshots, cache and settings are rows now; the runtime has no JSONL, CSV, lock, cache or snapshot data files. Concurrency uses `GET_LOCK` and `INSERT ... ON DUPLICATE KEY UPDATE`, and all tables are Aria (no InnoDB, no transaction or rollback assumptions).
+- Split database access: `hp_app` for the main site, `hp_decoy` for the decoy PHP-FPM pool with `SELECT`/`INSERT`/`UPDATE` only, no `DELETE` and no DDL. Lure files carry no real code, data or secrets.
+- Import legacy file data before deleting it: 459 files, 199,843 rows read, 15,262 inserted, 181,664 duplicates skipped, 0 failed. Post-import state: 97k+ events, 83 agent state rows (main, decoy and legacy sources), 48 snapshots.
+- Add Cloudflare edge sync in cron: `firewallEventsAdaptiveGroups` (Analytics Read on Pro+) with a raw `firewallEventsAdaptive` fallback on the Free plan, 30 day backfill, edge KPIs and 30 day trend in the dashboard, and a `?layer=edge` view.
+- Move the real CLI out of the webroot to `cli/` (deployed at `/mnt/vm/www/freebsd/cli`), remove `wp-admin/bin` and `tests/` from the docroot, and move private storage (config, `session.key`) outside the webroot. The public `wp-admin` tree is lure only.
+- Add `deploy/freebsd.my.backup.sh`: one daily `freebsd.my-YYYYMMDD.tar.xz` holding the docroot, private config/CLI/storage and both databases (`jejak`, `honeypot`), 7 day rotation, `lockf` run lock, `xz -t` integrity check, sha256 manifest, disk space check and `chmod 600` output, with no hard-coded passwords.
 
 ### [0.9.7] - 26/12/2026
 
