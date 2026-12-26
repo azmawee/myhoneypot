@@ -219,6 +219,12 @@ Basically, an agent that thinks there's a way out will keep grinding longer than
 | `https://freebsd.my/serangan/analytics.php` | Analytics HTML | Full analytics views, filters, compare, replay |
 | `https://freebsd.my/serangan/replay.php?host=HOST_ID&rmode=panel` | Replay JSON | Session replay for one host ID |
 | `https://freebsd.my/serangan/data.php` | HTML docs | Canonical API documentation |
+| `https://freebsd.my/serangan/siem.php?type=canary` | Canary watchlist CSV | Dead tokens currently issued, shared and per-visitor, with slug, source, kind, visitor and period start |
+| `https://freebsd.my/serangan/siem.php?type=ioc` | Agent IOC CSV | Public `agent_scores` rows with reasons, tokens, `cost_usd`, `canary_used_in` and hour rounded times |
+| `https://freebsd.my/serangan/siem.php?type=stix` | STIX 2.1 bundle | Identity plus one indicator per `agent_scores` row, pattern `[x-honeypot:host-id = '...']` |
+| `https://freebsd.my/serangan/siem.php?type=sigma&host=HOST_ID` | Sigma YAML | Rule for one 12 character host ID using URI paths mapped from its reasons |
+
+`siem.php` is rate limited to 30 requests per minute per IP and sends `no-store`. The canary CSV covers the current 30 day period: shared legacy slugs plus per-visitor tokens for the 17 visitor slugs and up to 300 recent visitor state files. The Sigma rule carries a comment that `host_id` is pseudonymous and must be mapped with your own logs or the canary watchlist. None of the exports include raw IP addresses, user agents or payloads.
 
 The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of the generation time, total hits and the classification ledger. API, HTML analytics and downloads with the same `snapshot_id` all describe the same snapshot. See the [data contract](#data-contract) for the full field list.
 
@@ -339,7 +345,7 @@ Top level fields from `schema_version` 1 or 2:
 | `behaviour` | Rule-based pattern, counts, `ai_named_hosts`, `ai_behavior_hosts` | Evidence counts only |
 | `ai_agents` | Up to 20 hosts, `families`, `confidence`, `rules`, `hits`, `country`, seen times | 60 day window, sorted by `last_seen` then `hits` |
 | `agent_scores` | Up to 20 hosts, `score` 0-100, `class`, `class_label`, `reasons`, `requests`, `tokens`, `maze_depth`, seen times | 14 day window, `score >= 7`, sorted by `score` then `last_seen`, hour rounded times |
-| Agent score row | `host_id` (12 chars), `country`, `score`, `class` (`candidate` or `likely_ai`), `class_label`, `reasons[]` | Each reason has `reason`, `label`, `hint`, `weight`; up to 6 per row |
+| Agent score row | `host_id` (12 chars), `country`, `score`, `class` (`candidate` or `likely_ai`), `class_label`, `reasons[]`, `requests`, `tokens`, `cost_usd`, `maze_depth`, `canary_used_in`, seen times | Each reason has `reason`, `label`, `hint`, `weight`; up to 6 per row. `cost_usd` uses 5 USD per 1M tokens; `canary_used_in` is seconds or `null` |
 | `canary` | `hits`, `fetch`, `use`, `hosts`, `last_seen`, `events`, `keys`, `trend` | 20 events, 10 keys, 30 daily rows |
 | Canary key | `fetch`, `use`, `time_to_use_s`, `first_use`, `source`, `last_seen` | Per dead token |
 | Canary event | `ts`, `host_id`, `country`, `type`, `token`, `method`, `source`, `family`, `via`, `content_type`, `body_bytes`, `followup` | No IP, user agent or raw headers |
@@ -447,6 +453,7 @@ Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `a
 - `canary_reuse` in the event is `1` when the token was issued to a different visitor than the one using it, and `0` when the same visitor reuses its own key.
 - A different visitor who uses the token within 15 seconds of the issued visitor's last request also gets `canary_fast` (+10). The event records `canary_fast` as `1` or `0`.
 - A valid token present in headers, query string or POST body also switches the visitor id for that request to the issued visitor, so a new IP or user agent keeps adding to the same score.
+- When the issued visitor is known, the shortest delay in seconds is stored as `canary_used_in` on that visitor state and published in `agent_scores`.
 - A made up or expired token with a bad signature is ignored. The scan itself does nothing unless the text contains `hp_canary_`.
 - The source of the scan is kept in `source` (for example `login`, `action:<name>`, `db_login` or `llm:<ep>`).
 
@@ -680,16 +687,26 @@ Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from t
 
 ### Token burn
 
-Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. That is the usual rough guess for token count, not real provider billing. The dashboard shows the sum as `Token terbakar (anggaran)`, and the row modal shows the visitor number.
+Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. That is the usual rough guess for token count, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Token terbakar (anggaran)` and `Kos anggaran (USD)`, and the row modal shows the visitor numbers.
+
+When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it and the modal shows it as `Masa sampai guna`.
 
 ### Dashboard card
 
 The `Skor Agent AI` card on `/serangan/` shows:
 
-- Pra-agent, Agent AI and total estimated token burn for the current 14 day window.
+- Pra-agent, Agent AI, total estimated token burn and estimated USD cost for the current 14 day window.
 - Up to 10 rows sorted by score then last seen. Each row has host ID, country, level tag, up to three reasons, request count, relative last active time and score. Hover a reason to see the full sentence.
 - A filter for Semua, Pra-agent and Agent AI.
-- A modal when a row is clicked: score, level, requests, estimated tokens, maze depth, first seen, last active, and every reason with its weight and hint.
+- A modal when a row is clicked: score, level, requests, estimated tokens, cost in USD, time to canary use when present, maze depth, first seen, last active, and every reason with its weight and hint.
+
+### Alerts
+
+Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after rebuilding scores. It sends at most one alert per host every 24 hours, tracked in `HP_STORAGE/agent-alerts.json` (entries kept 7 days).
+
+- Generic webhook: `HP_AGENT_ALERT_WEBHOOK` env or `hp_agent_alert_webhook` config key. It POSTs JSON with `event: agent_ai`, `host_id`, `country`, `score`, `class`, `reasons` (labels), `requests`, `tokens`, `at` and `url`. No IP, prompt or raw header is included.
+- Telegram: `HP_AGENT_ALERT_TELEGRAM_BOT_TOKEN` and `HP_AGENT_ALERT_TELEGRAM_CHAT_ID` env, or `hp_agent_alert_telegram_bot_token` and `hp_agent_alert_telegram_chat_id` config keys. It calls `sendMessage` with the same short summary.
+- With neither configured, cron skips alerts quietly. Send failures are recorded as `sent: 0` and retried after the next 24 hour window.
 
 ### Limits
 
@@ -1052,7 +1069,8 @@ Safe rollout:
 | No reversal | Do not reverse IDs or join with external logs |
 | Not published | Full IPs, PTR, evidence, credentials, usernames, passwords, raw requested URLs or query strings, user agents, session tokens |
 | Agent visitor key | `HMAC-SHA256('visitor|IP|user-agent')` first 8 hex, kept in `agent/` under `HP_STORAGE` and the decoy storage dir only, never published |
-| Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, maze depth, hour rounded times |
+| Agent score row | 12 character host ID, country, score, class, reasons, request count, token estimate, `cost_usd`, maze depth, `canary_used_in`, hour rounded times |
+| SIEM exports | `siem.php` returns dead canary tokens, agent IOC rows, STIX 2.1 indicators and Sigma rules only, with no IP, user agent or payload |
 | LLM and MCP fields | `llm_system`, `llm_prompt`, `llm_model`, `llm_tools`, `mcp_client`, `mcp_version`, `mcp_args`, `mcp_session`, `a2a_prompt`, `oauth_client_name`, `oauth_redirect_uri` stay in internal logs, not in the public API |
 | Published paths | Sanitized lure keys and rule/URI path patterns only, never raw URL or query string |
 | Raw log retention | Raw decoy logs stay in internal storage for aggregate history and are never published; old events are kept so totals stay stable |
@@ -1106,6 +1124,17 @@ Refresh the sanitized samples from the live API and WAF feed:
 sh tools/capture-samples.sh
 ```
 
+Agent score harness in the honeypot checkout (`FREEBSDMY_ROOT` style PHP CLI, run from the freebsd.my root):
+
+```sh
+php wp-admin/bin/agent-simulate.php --as=agent
+php wp-admin/bin/agent-simulate.php --as=scanner --json
+php wp-admin/bin/agent-simulate.php --as=human
+php wp-admin/bin/agent-simulate.php --replay=trace.jsonl --target=https://freebsd.my
+```
+
+`--as=agent|scanner|human` runs a local scoring scenario in a temporary storage dir and prints score, class, reasons and pass/fail (exit 2 on fail). `--replay` reads JSONL lines with `method`, `path`, optional `ua`, `headers` and `body`, then sends them in order to the target and prints each status line.
+
 The samples in this repo are sanitized snapshots and can lag the live `snapshot_id`. Run the live validation when you need the latest one.
 
 ## Engineering highlights
@@ -1123,6 +1152,15 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.5] - 26/12/2026
+
+- Add `/serangan/siem.php` with `type=canary` (watchlist CSV for shared and per-visitor tokens), `type=ioc` (agent IOC CSV), `type=stix` (STIX 2.1 bundle with one indicator per agent score row) and `type=sigma&host=HOST_ID` (Sigma YAML built from the row reasons). Rate limit 30 per minute.
+- Add `cost_usd` to public `agent_scores` rows at 5 USD per 1M tokens and show total estimated cost in the `Skor Agent AI` card summary and per row in the modal.
+- Track `canary_used_in` seconds on the issued visitor when a token is reused, expose it in public rows, and show `Masa sampai guna` in the modal.
+- Add `hp_cron_agent_alert()` in cron: webhook (JSON) and Telegram alerts for Agent AI rows (score 70+), once per host per 24 hours, tracked in `HP_STORAGE/agent-alerts.json`, optional via env or config keys.
+- Add `wp-admin/bin/agent-simulate.php` for local persona simulation (`--as=agent|scanner|human`) and JSONL trace replay against a target.
+- Add `tests/agent-simulate-regression.php` smoke checks through the simulator.
 
 ### [0.9.4] - 26/12/2026
 
