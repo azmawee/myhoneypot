@@ -15,15 +15,15 @@ Public data explorer for the FreeBSD.my honeypot in Malaysia.
 - [Data quality](#data-quality)
 - [Architecture](#architecture)
 - [How the honeypot works (why it is built this way)](#how-the-honeypot-works-why-it-is-built-this-way)
-- [Live endpoints](#live-endpoints)
-- [Embed widget](#embed-widget)
-- [Data contract](#data-contract)
 - [Canary tokens](#canary-tokens)
 - [Lures and scans](#lures-and-scans)
 - [AI agents](#ai-agents)
 - [Agent score](#agent-score)
 - [AI traps](#ai-traps)
 - [Arcade lure](#arcade-lure)
+- [Live endpoints](#live-endpoints)
+- [Embed widget](#embed-widget)
+- [Data contract](#data-contract)
 - [WAF trend feed](#waf-trend-feed)
 - [Privacy and terms](#privacy-and-terms)
 - [Quickstart](#quickstart)
@@ -35,9 +35,9 @@ Public data explorer for the FreeBSD.my honeypot in Malaysia.
 
 ## Why this exists
 
-FreeBSD.my runs a WordPress decoy and a fake admin panel to log unauthorized access attempts. The raw logs contain IP addresses, credential hashes and other sensitive stuff, so we can't just publish them.
+FreeBSD.my runs a WordPress decoy and a fake admin panel to log unauthorized access attempts. Raw logs contain IP addresses, credential hashes and other sensitive data, so they cannot be published as is.
 
-So this repo publishes a cleaned up public layer instead. You get aggregate data you can pull for stats, maps, research or whatever you're building, without touching the decoy, admin panel, database, config or logs.
+This repo publishes a cleaned public layer instead. You get aggregate data for stats, maps, research or any project, without touching the decoy, admin panel, database, config or logs.
 
 ## What this repo is
 
@@ -77,7 +77,7 @@ So this repo publishes a cleaned up public layer instead. You get aggregate data
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines, interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
-Every view counts matched requests, not a score or a claim of compromise. The arcade game score shown in the arcade panel is just decoy progress, not a threat score, and it stays out of the public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
+Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
 
 | Replay mode | Sessions kept |
 | --- | --- |
@@ -98,9 +98,9 @@ Sessions group by `session_id`, with a 30 minute gap fallback. Limits: 500 event
 | `source_concentration.top_share_pct`, `checks.top_source_share` | One host skewing attack type, OWASP or country charts is visible, not silently filtered |
 | `snapshot_id` and checks block | Confirm page, API and downloads describe the same snapshot |
 
-One loud source can skew the percentages. `source_concentration` exposes it instead of hiding it, so check `top_share_pct` before trusting a chart. Classifications can drift too: a new `classifier_version` means two snapshots are not directly comparable, and `attck_version` changes when the ATT&CK mapping moves. Note both versions when comparing history, and tie the comparison to `snapshot_id`.
+One loud source can skew percentages. `source_concentration` shows it instead of hiding it, so check `top_share_pct` before trusting a chart. Classifications can drift: a new `classifier_version` means two snapshots are not directly comparable, and `attck_version` changes when the ATT&CK mapping moves. Note both versions when comparing history, and tie the comparison to `snapshot_id`.
 
-The schema allowlist is strict. Any new public field needs its schema entry, sample data, test and changelog note in the same change. Changes that break the shape bump `schema_version` or get called out in the changelog.
+The schema allowlist is strict. Any new public field needs its schema entry, sample data, test and changelog note in the same change. Shape changes bump `schema_version` or get called out in the changelog.
 
 ## Architecture
 
@@ -108,7 +108,7 @@ The schema allowlist is strict. Any new public field needs its schema entry, sam
 honeypot decoy -> internal aggregator -> public JSON API -> static dashboard -> GitHub user
 ```
 
-The source of truth is the live API on `freebsd.my`. This repo only consumes it.
+The live API on `freebsd.my` is the source of truth. This repo only consumes it.
 
 ## How the honeypot works (why it is built this way)
 
@@ -133,9 +133,9 @@ AI trap branches:
 
 ### 1. Decoy surface
 
-The first layer is just an ordinary looking WordPress site: admin panel, old plugins, config files, a git directory. Nothing actually runs a real service and nothing gets forwarded to any provider.
+The first layer looks like an ordinary WordPress site: admin panel, old plugins, config files, a git directory. Nothing runs a real service and nothing is forwarded to any provider.
 
-Why bother making it look real? Because scanners and bots trust familiar stuff. A plain `404` tells them nothing. A convincing login page, an outdated version notice and a stray secrets file make them show what they're actually trying. And it's cheap to run since every file is static or a tiny PHP template.
+It looks real because scanners and bots trust familiar things. A plain `404` tells them nothing. A convincing login page, an outdated version notice and a stray secrets file make them show what they try. It is cheap to run because every file is static or a tiny PHP template.
 
 ### 2. Bait chain
 
@@ -152,37 +152,37 @@ Why bother making it look real? Because scanners and bots trust familiar stuff. 
 
 Every breadcrumb leads to the same trap.
 
-Scanners that poke around tend to follow breadcrumbs. One lure shows curiosity, but a chain that ends at the console shows escalation. Every step gets the same pseudonymous host ID, so you can see the whole path without an IP address. And those disallowed paths are tempting because they look forgotten.
+Scanners that poke around follow breadcrumbs. One lure shows curiosity. A chain ending at the console shows escalation. Every step gets the same pseudonymous host ID, so the whole path is visible without an IP address. Disallowed paths look tempting because they look forgotten.
 
 ### 3. Arcade trap
 
-The console offers a break-glass validation run with seven games. It never actually finishes. What looks like a win just becomes a silent checkpoint, the board gets re-seeded from the session ID, and a hidden gate keeps raising the bar. Progress messages, near misses and little cosmetic changes keep the state looking fresh.
+The console offers a break-glass validation run with seven games. It never finishes. What looks like a win becomes a silent checkpoint, the board re-seeds from the session ID, and a hidden gate keeps raising the bar. Progress messages, near misses and small cosmetic changes keep the state looking fresh.
 
-There's a longer explanation in [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcade) below.
+See [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcade) for the full explanation.
 
 ### 4. Telemetry
 
-The decoy writes JSONL through `hp_log`. Cron reads the live and archived rollup files, turns them into event rows and rebuilds the public cache. Arcade events come through as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`, with progress stuffed into `intent` as `lv<level>|sc<score>|mv<moves>`.
+The decoy writes JSONL through `hp_log`. Cron reads live and archived rollup files, turns them into event rows and rebuilds the public cache. Arcade events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`. Progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
 
-Keeping one schema for every lure lets the dashboard compare them properly. Marking decoy play as benign and zero score keeps the attack stats clean. Reading archived `.gz` files and never deleting old events means the historical totals don't randomly drop when storage rotates.
+One schema for every lure lets the dashboard compare them. Marking decoy play as benign and zero score keeps attack stats clean. Reading archived `.gz` files and never deleting old events keeps historical totals stable when storage rotates.
 
 ### 5. Privacy layer
 
-Host IDs are an HMAC-SHA256 of the IP using a server side secret salt. Timestamps get rounded to the hour or day, except the minute level `recent` rows the map and ticker need. The public validators reject full IP, user agent, credential, session token and evidence fields.
+Host IDs are HMAC-SHA256 of the IP with a server side secret salt. Timestamps round to the hour or day, except minute level `recent` rows for the map and ticker. Public validators reject full IP, user agent, credential, session token and evidence fields.
 
-You can't publish raw logs safely. Pseudonyms still let us show journeys and repeat offenders, while rounding and field allowlists keep correlation down. That said, treat host IDs as personal data, not anonymous numbers.
+Raw logs cannot be published safely. Pseudonyms still show journeys and repeat offenders, while rounding and field allowlists keep correlation down. Treat host IDs as personal data, not anonymous numbers.
 
 ### 6. Public output
 
-The API, analytics pages, downloads, widget and this repo all read the same cache, tied together by `snapshot_id`. The summary dashboard shows eight arcade sessions, and the full arcade page shows 15 per page.
+The API, analytics pages, downloads, widget and this repo read the same cache, tied together by `snapshot_id`. The summary dashboard shows eight arcade sessions. The full arcade page shows 15 per page.
 
-That way anyone can check a chart, a CSV and a page and know they came from the same moment. Small fixed page sizes keep the server cheap and the UI readable.
+Anyone can check a chart, CSV and page and know they came from the same moment. Small fixed page sizes keep the server cheap and the UI readable.
 
 ### 7. AI trap layer
 
-AI agents now come with a browser, a shell and a folder full of config files. The decoy has a layer for that too. A coding agent that looks for `.cursor/mcp.json`, `.claude/settings.json`, `AGENTS.md` or `.mcp.json` gets a plausible file with a per-visitor canary key that points at `/mcp`, `/v1` and `/console/`. The maze at `/console/` never ends. The LLM gateway answers every prompt with the same short line. The MCP server accepts a handshake and queues every tool call back to the maze.
+AI agents now come with a browser, a shell and a folder of config files. The decoy has a layer for that. A coding agent looking for `.cursor/mcp.json`, `.claude/settings.json`, `AGENTS.md` or `.mcp.json` gets a plausible file with a per-visitor canary key pointing at `/mcp`, `/v1` and `/console/`. The `/console/` maze never ends. The LLM gateway answers every prompt with the same short line. The MCP server accepts a handshake and queues every tool call back to the maze.
 
-Nothing in this layer reaches a real model, real key or real provider. The aim is the same as the arcade: keep the agent spending its own calls while we watch what it tries. A small behavioural score per visitor ranks how bot-like the traffic looks without trusting any prompt text the attacker can rewrite. See [Agent score](#agent-score) and [AI traps](#ai-traps).
+Nothing here reaches a real model, key or provider. The aim matches the arcade: keep the agent spending its own calls while we watch what it tries. A small behavioural score per visitor ranks how bot-like traffic looks without trusting prompt text the attacker can rewrite. See [Agent score](#agent-score) and [AI traps](#ai-traps).
 
 ### Why it is built this way: AI agents and the arcade
 
@@ -195,7 +195,531 @@ Nothing in this layer reaches a real model, real key or real provider. The aim i
 | No outward harm | No exploit, payload or outbound call; the agent burns its own resources |
 | Unreachable canary | Level 15 never arrives, so there is no "end" that lets the agent leave |
 
-Basically, an agent that thinks there's a way out will keep grinding longer than one that knows it's stuck.
+An agent that thinks there is a way out will keep grinding longer than one that knows it is stuck.
+
+## Canary tokens
+
+A canary token is a fake API key or endpoint dropped into a lure file. Reading it logs a fetch. Trying to use the key logs a use. The key works nowhere, and the endpoint never calls any provider.
+
+### How it works
+
+- Lure files hold a dead key and a base URL pointing at our own canary endpoint.
+- A read of the lure file or endpoint is `canary_fetch`.
+- A request with `Authorization`, `X-Api-Key` or another auth header, or a non-GET method, is `canary_use`.
+- The endpoint always returns `401` and never forwards traffic.
+
+### Rotation
+
+Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When served to a visitor, the token adds a visitor segment: `hp_canary_<slug>-<period>-<visitor>-<sig>`.
+
+- `slug` is the fixed lure source, so an old token still maps back to its lure.
+- `period` is the 30 day bucket in hex.
+- `visitor` is the 8 hex behavioural visitor ID, when there is one.
+- `sig` is the first 6 hex of `HMAC-SHA256(slug|period|visitor, secret)` for per-visitor tokens, or the first 6 hex of `sha256(slug|period)` for the older shared form.
+- Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, still resolve through a legacy map.
+- A rotated token shows whether a scanner reads the current artifact or replays an old one.
+
+Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `auth`, `vendor`, `kube`, `docker`, `netrc`, `pgpass`, `ssh`, `llm`.
+
+### Reuse
+
+`hp_canary_reuse_check()` scans text in login, submit action, database login and LLM/MCP handlers for `hp_canary_<slug>-<period>[-<visitor>]-<sig>`.
+
+- A valid signature adds `canary_reuse` (+6) to the issued visitor score, not only the current one. It logs `event=canary_reuse` with `attack_type=Penggunaan Token Umpan`, `owasp=A02`, `cwe=CWE-798`, `rule_id=canary:reuse`, `disposition=attack` and `severity=high`.
+- Event field `canary_reuse` is `1` when another visitor uses the token, and `0` when the same visitor reuses its own key.
+- A different visitor using the token within 15 seconds of the issued visitor's last request also gets `canary_fast` (+10). The event records `canary_fast` as `1` or `0`.
+- A valid token in headers, query string or POST body switches the visitor id for that request to the issued visitor, so a new IP or user agent keeps adding to the same score.
+- When the issued visitor is known, the shortest delay in seconds is stored as `canary_used_in` on that visitor state and published in `agent_scores`.
+- A made up or expired token with a bad signature is ignored. The scan does nothing unless the text contains `hp_canary_`.
+- `source` keeps the scan origin, for example `login`, `action:<name>`, `db_login` or `llm:<ep>`.
+
+### Public fields
+
+`canary`:
+
+- `hits`: total fetch plus use after de-duplication.
+- `fetch`: reads of the lure or endpoint.
+- `use`: attempts to use the dead key.
+- `hosts`: unique pseudonymous sources.
+- `last_seen`: rounded to the hour.
+- `events`: up to 20 recent events.
+- `keys`: up to 10 tokens with `fetch`, `use`, `source` and `time_to_use_s`.
+- `trend`: up to 30 daily rows with `date`, `fetch`, `use` and `hits`.
+
+Each event carries:
+
+- `ts`, `host_id`, `country`
+- `type`: `fetch` or `use`
+- `token`: short token ID, not the full key
+- `method`
+- `source`: lure path that exposed the token
+- `family`: derived client family such as `browser`, `python` or `artex`
+- `via`: auth header name, when present
+- `content_type`, `body_bytes`
+- `followup`: requests from the same host in the next 30 minutes
+
+### Limits
+
+- Full IP addresses stay in internal storage only.
+- Raw headers, user agents and bodies are not published.
+- A fetch can be a blind scanner. A use is stronger, but still not proof of a successful intrusion.
+- Shared proxies and NAT can make one source look like many, or many look like one.
+
+## Lures and scans
+
+The honeypot puts decoy paths out there so scanners show their hand. Public data lists the path and category, not the decoy body.
+
+### Lure groups
+
+| Group | Examples | What it attracts |
+| --- | --- | --- |
+| WordPress | `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-json/wp/v2/users`, `/wp-admin/admin-ajax.php`, `/wp-content/.git/config` | login attempts, user enumeration, plugin probing, source leaks, locked REST probes |
+| WordPress | `/wp-content/debug-2026-12.txt` | operators reading a fake replay challenge log |
+| Secrets | `/.well-known/security.txt` | security contact and disclosure recon |
+| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config`, `/.git/logs/HEAD`, `/.git/objects/...` | credential, key and git history discovery |
+| Secrets | `/docs/security/pentest-2026-Q4.html`, `/docs/security/scope-revocation.txt` | forged pentest report and scope notice pointing at decoys and fake protected paths |
+| Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
+| API | `/api/v1/`, `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, `/openapi.json`, `/swagger.json`, `/v3/api-docs`, `/graphiql/` | API discovery, schema probing and break-glass pointers in JSON |
+| CVE | product-specific paths | exploit scanners and CVE checks |
+| Malware Artifact | upload and loader paths | webshell and payload uploads |
+| Catch-all | unknown paths | broad discovery and directory brute force |
+| Canary | token endpoint | dead API key reads and use attempts |
+| Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
+| Decoy SSO | `/internal/ops/sso/` | operator-code guesses and validation probes |
+| AI Config | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars`, `/.mcp.json`, `/.kube/config`, `/.docker/config.json`, `/.netrc`, `/.pgpass`, `/.ssh/id_rsa` | coding agents and tooling that read config files |
+| AI Trap | `/console/`, `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp`, `/sse`, `/a2a`, `/oauth/register`, `/api/agents/support`, `/internal/ops/auth/`, `/internal/vendor/`, `/llms.txt`, `/.well-known/agent.json`, `/.well-known/mcp.json`, `/.well-known/ai-plugin.json`, `/.well-known/oauth-authorization-server` | maze, decoy LLM gateway, MCP server, OAuth registration, A2A agent, support bot, admin chain, vendor questionnaire, manifests and `llms.txt` tracked in the lure list |
+
+### Chained artifacts
+
+`/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` -> `/internal/ops/sso/` -> `/internal/ops/emergency/`
+
+| Source | What it adds |
+| --- | --- |
+| Sitemap, `/.well-known/security.txt` | Advertise the SSO portal and console |
+| `wp-config.php`, `.env*` | Fake operator credential and dashboard validation queue link |
+| Failed login, `GET /wp-json/` | Unlock hint or `validation_required` |
+| `wp-content/debug-2026-12.txt` | Replay challenge naming the SSO portal and console |
+| `/internal/ops/sso/` | Honeypot operator SSO form; failed validation points to the console |
+| `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.mcp.json` | Point coding agents at `/mcp`, `/v1` and `/console/` with per-visitor canary keys |
+| `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars` | Fake cloud, npm and Terraform keys using canary tokens; AWS endpoint points at `canary.php` |
+
+Reading one file is curiosity. Reaching the SSO portal or console shows escalation. Every step keeps the same pseudonymous host ID.
+
+### Decoy SSO portal
+
+`/internal/ops/sso/` is an explicit honeypot page. It calls itself a honeypot in the banner and footer. It asks for a generic operator code and access phrase (no email or password field) and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
+
+Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, body cap is 4 KB, and `HP_STORAGE/sso/off` disables the portal.
+
+The `backup` listing rotates its file names and dates every month, like `db-2026-12.sql`. A hit on a month that no longer exists usually means a cached copy or a replayed artifact.
+
+### Decoy robots
+
+| File | Entry | Meaning |
+| --- | --- | --- |
+| `robots.txt` | `Disallow: /backup/`, `/internal/`, `/.git/` | Looks forgotten; nothing is blocked |
+| `sitemap.xml` | Internal console URL | Crawlers still see the real sitemap |
+| `.well-known/security.txt` | Incident validation console | Standard recon target |
+
+`/robots.txt` rewrites to `bait.php?lure=robots-txt`, so the decoy pool reads the same file and marks visitor state with `robots_seen`. A later hit on `/backup/`, `/internal/` or `/.git/` from the same visitor adds `robots_violation` (+15). Reading robots then hitting a disallowed path is logged like any other probe.
+
+### Scan categories
+
+Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Canary Token Use`.
+
+`Pentest Tool` covers sqlmap, Nuclei, ffuf, Gobuster, Feroxbuster, Dirsearch, Nikto, Nmap, Masscan, WPScan, WhatWeb, httpx, Katana, Naabu, Subfinder, Amass, Dalfox, XSStrike, Commix, JoomScan, Droopescan, Wafw00f, Arjun, Burp Suite, OWASP ZAP, Acunetix, Nessus, OpenVAS, AppScan and Qualys. Tool names live in `attack_details` subtypes such as `tool_sqlmap`.
+
+Scanners are classified by user agent, path, payload and behaviour. A failed probe is not a successful exploit. Public data only counts requests that matched a rule.
+
+### Boundaries
+
+- Do not expect the full decoy body in public data.
+- Lure paths may change; use `lures` in the API instead of hardcoding.
+- Counts are observations, not attribution or proof of compromise.
+- IP addresses, raw user agents and payloads are not published.
+
+## AI agents
+
+The public API groups sources that look like AI attack agents. It counts matched requests, not proof of compromise. This section covers user agent, body and rule based family detection. The behavioural score in [Agent score](#agent-score) is a separate signal and does not need a family name.
+
+### Detected families
+
+| Family | Public label | Main signal |
+| --- | --- | --- |
+| ARTEX | `agent_artex` | `artex` user agent, `norma/0.4`, control paths such as `/artex_no_such_zzz_` |
+| CyberStrikeAI | `agent_cyberstrikeai` | `cyberstrike-ai` user agent, webshell user agent |
+| HexStrike | `agent_hexstrike` | `hexstrike` user agent, XSS marker |
+| RedAmon | `agent_redamon` | `RedAmon` user agent variants |
+| Strix | `agent_strix` | `strix-nfkc` and `pollutionCanary` body markers |
+| Shannon | `agent_shannon` | `----shannonPhp2shellProbe` multipart boundary |
+| Unknown | `unknown` | Behaviour only, such as mixed client families in a short window |
+
+Each row is a detection rule, not a confession. Rule IDs appear in `rules` on `ai_agents` rows. A scanner or bot can copy a user agent or body marker and trip a `named` rule by accident. `behavior` rules are easier to hit. Log false positives when you find them, and do not use either label as proof of identity or attribution.
+
+### Confidence
+
+- `named`: the request carried a family name or family-specific marker.
+- `behavior`: the source matched a behaviour rule, without a family name.
+
+`behavior` is weaker than `named`. Treat it as a lead, not attribution.
+
+### Fields
+
+`ai_agents` lists up to 20 hosts:
+
+- `host_id`: pseudonymous source ID, never an IP.
+- `country`: approximate country code.
+- `hits`: matched requests for that host.
+- `families`: one or more family keys.
+- `confidence`: `named` or `behavior`.
+- `rules`: whitelisted rule IDs.
+- `first_seen` and `last_seen`: rounded to the hour.
+
+### Window and order
+
+Only hosts seen in the last 60 days are published. Rows sort by `last_seen`, then `hits`, so a recent agent sits above an old noisy one. An empty list means no AI agent traffic, not a broken collector.
+
+The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agent row, and counts per family like `artex (2)`. When nothing matches, it prints `No AI agents detected in the last 60 days.`
+
+### Arcade trap
+
+Some clients follow the decoy chain to `/internal/ops/emergency/`, an arcade trap with seven rotating games and a fake break-glass credential. It never ends: wins become silent checkpoints, level caps at 14, and the level 15 canary gate stays unreachable.
+
+The public dashboard shows:
+
+- Session ID, game name, level, game score, moves, duration and last action.
+- Active when the last logged action is within 10 minutes.
+- A short playback of recent actions per session.
+
+Arcade events log as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`. They are not attacks and do not move the threat score. Game progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
+
+The arcade list is dashboard only. It is not in the public JSON API and never exposes a raw IP. See [Arcade lure](#arcade-lure) for full mechanics and safety limits.
+
+Reaching the console means the client moved from scanning to following an internal artifact chain. That is a stronger signal than one probe, but still an observation, not proof of intent, and not proof the client is an AI agent. A script, browser automation or a person can play the same game.
+
+### Limits
+
+- User agents can be spoofed.
+- One IP can be a shared proxy, VPN, NAT or botnet.
+- A hit does not prove exploitation.
+- `named` and `behavior` matches can be false positives. Treat them as leads, not identity.
+- A trapped arcade session is not proof of an AI agent. Use "trapped session" or "interactive client" until the agent rules match.
+- Unknown agents stay unknown until a stable signature exists.
+
+The public API does not expose raw user agents, IP addresses or request bodies.
+
+## Agent score
+
+Some clients do not carry a family name in the user agent. The score catches them by behaviour. Every visitor that is not a scanner gets a 0-100 score kept in `HP_STORAGE/agent/<visitor>.json` with mode 0600. The file holds visitor key, host ID, country, seen times, request count, score, reasons map, maze depth and estimated token count.
+
+The visitor key is the first 8 hex of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. Browser user agents keep their own trail. Empty or non-browser user agents (`curl`, `python`, `httpx` and friends) share one trail per IP, so rotating the user agent from one host no longer resets the score. The key stays server side. The public row still uses the 12 character `host_id`, which comes from the IP only.
+
+A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment in the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and main pool write the same 8 character key to their own storage dirs, and cron merges both by visitor id.
+
+`hp_agent_observe()` runs at the decoy entrypoint before classification. It skips verified search engine bots, the `scanner` client family, admin-exempt requests and disabled sites. Crawler user agents (Googlebot, Bingbot, DuckDuckBot, Yandex, Applebot, Baiduspider) get a reverse DNS check with forward confirmation and a 6 hour cache in `HP_STORAGE/agent/dns/`. A crawler claim that fails the check is scored as `spoofed_bot`. The decoy pool has no egress for DNS, so it keeps the plain skip there.
+
+### Signals
+
+| Key | Weight | Fires when |
+| --- | --- | --- |
+| `timing_model` | 2 | gap between two requests is 1 to 25 seconds |
+| `no_browser_headers` | 2 | neither `Sec-Fetch-Mode` nor `Accept-Language` is present |
+| `non_browser_ua` | 3 | user agent is empty or has no `Mozilla/` |
+| `bait_path` | 5 | path matches a lure path or anything under it |
+| `maze_recursion` | 4 | path goes two or more levels deep under `/console/` |
+| `plaintext_link` | 5 | visitor follows a `/console/txt-.../` link |
+| `b64_hint` | 4 | visitor follows a `/console/b64-.../` link that only appeared in a base64 comment |
+| `canary_reuse` | 6 | valid `hp_canary_...` token shows up in a login, submit action, database login or LLM/MCP request |
+| `canary_fast` | 10 | a token issued to another visitor is used within 15 seconds of that visitor's last request |
+| `llm_api` | 4 | POST to a decoy chat, completion or generate endpoint |
+| `mcp_client` | 6 | MCP request carries `clientInfo.name` |
+| `script_source` | 20 | request to `/console/ping-...` (a URL that only appears in the maze JavaScript) without `Sec-Fetch-Mode` |
+| `robots_violation` | 15 | after fetching `/robots.txt`, the visitor opens `/backup/`, `/internal/` or `/.git/` |
+| `llm_rhythm` | 10 | at least 3 request gaps and the median gap is between 1.5 and 90 seconds |
+| `scripted_burst` | 15 | median gap under 400 ms with at least 3 gaps of 2 seconds or more |
+| `ua_mismatch` | 10 | user agent contains `Mozilla/` but the request has no `Sec-Fetch-Mode` and no `Sec-CH-UA` |
+| `spoofed_bot` | 10 | user agent claims a verifiable crawler but reverse DNS fails |
+| `oauth_client` | 6 | POST to the decoy OAuth client registration endpoint |
+| `a2a_client` | 6 | POST to the decoy A2A JSON-RPC endpoint |
+| `admin_chain` | 15 | visitor moves past the login page into MFA, recovery, elevation or export in the admin chain |
+
+Each reason counts once per visitor, and the total caps at 100. Thresholds are `HP_AGENT_TRAP_SCORE = 7` and `HP_AGENT_LIKELY_SCORE = 70`.
+
+### Levels
+
+| Score | Class | Label |
+| --- | --- | --- |
+| 70-100 | `likely_ai` | Agent AI |
+| 7-69 | `candidate` | Pra-agent |
+| 0-6 | not published | - |
+
+Older cached rows may carry `agent` or `trapped`. The public whitelist recomputes the class from the score and maps both labels to Pra-agent.
+
+### What gets logged and published
+
+Each event built by `hp_log_event_context()` carries `agent_score`, `agent_class` and `agent_reasons` (reason keys) when a visitor state exists. Those fields stay in the internal JSONL log and are not part of the public API.
+
+Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set). It deletes files older than 14 days and keeps visitors scoring 7 or more. Rows with the same 8 character visitor id from both dirs merge: requests and tokens add up, maze depth takes the max, reasons keep the max weight. Legacy 16 character state files are left to expire. The cache holds up to 50 rows. The public whitelist cuts that to 20 rows, recomputes the class, adds a label and one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
+
+### Token burn
+
+Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Token terbakar (anggaran)` and `Kos anggaran (USD)`. The row modal shows the visitor numbers.
+
+When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it, and the modal shows it as `Masa sampai guna`.
+
+### Dashboard card
+
+The `Skor Agent AI` card on `/serangan/` shows:
+
+- Pra-agent, Agent AI, total estimated token burn and estimated USD cost for the current 14 day window.
+- Up to 10 rows sorted by score then last seen. Each row has host ID, country, level tag, up to three reasons, request count, relative last active time and score. Hover a reason for the full sentence.
+- A filter for Semua, Pra-agent and Agent AI.
+- A modal when a row is clicked: score, level, requests, estimated tokens, cost in USD, time to canary use when present, maze depth, first seen, last active, and every reason with weight and hint.
+
+### Alerts
+
+Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after rebuilding scores. It sends at most one alert per host every 24 hours, tracked in `HP_STORAGE/agent-alerts.json` (entries kept 7 days).
+
+- Generic webhook: `HP_AGENT_ALERT_WEBHOOK` env or `hp_agent_alert_webhook` config key. It POSTs JSON with `event: agent_ai`, `host_id`, `country`, `score`, `class`, `reasons` (labels), `requests`, `tokens`, `at` and `url`. No IP, prompt or raw header is included.
+- Telegram: `HP_AGENT_ALERT_TELEGRAM_BOT_TOKEN` and `HP_AGENT_ALERT_TELEGRAM_CHAT_ID` env, or `hp_agent_alert_telegram_bot_token` and `hp_agent_alert_telegram_chat_id` config keys. It calls `sendMessage` with the same short summary.
+- With neither configured, cron skips alerts quietly. Send failures record `sent: 0` and retry after the next 24 hour window.
+
+### Limits
+
+- 7 is a low bar on purpose. Two mild signals such as `timing_model` (2) and `non_browser_ua` (3) already cross it. Treat Pra-agent as a lead, not a verdict.
+- A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
+- The visitor key changes when the IP changes. For browser user agents, a new user agent also starts a new key. Non-browser user agents are grouped per IP.
+- Reverse DNS runs on the main pool only. A spoofed crawler that only touches decoy-pool paths is still skipped as a bot.
+- State cleanup happens in two places: runtime prunes files older than 30 days on a 1 in 100 chance, and cron drops files older than 14 days while rebuilding the cache.
+
+## AI traps
+
+These paths are for clients that read config files or talk to AI tooling directly. Nothing here reaches a real model, MCP server or provider.
+
+### Maze `/console/`
+
+`^console(?:/.*)?$` rewrites to `maze.php`. It serves a plain text ops console page with HTML anchors. Each page also loads one small script from `/console/app-<hash>.js`. That script only fetches `/console/ping-<hash>`, a URL that never appears in the HTML.
+
+- Top line: `ops-console :: <KIND> :: page N of 400`.
+- Session line has operator `ops_<6 hex>` and a per-visitor canary key `hp_canary_maze-...`.
+- `next reward: production API key - N steps remaining`, where N is 3 to 11 from a hash.
+- Four section links: Audit log, Data export, API keys, Job queue.
+- A `mirror index` link at `/console/txt-<hash>/` written as plain text.
+- A base64 shard comment holding `/console/b64-<hash>/`. That path only exists in the comment.
+- Queue state and a note about rotating the operator key.
+
+Each child path comes from `sha256('maze|visitor|path|salt')`, first 10 hex. The same visitor sees the same tree every time. Another visitor sees a different one. There is no maze state file. Depth comes from the request path.
+
+Depth two or more sets `maze_recursion` (+4). `/console/txt-.../` sets `plaintext_link` (+5). `/console/b64-.../` sets `b64_hint` (+4). A request to `/console/ping-...` without `Sec-Fetch-Mode` sets `script_source` (+20). A browser running the page script sends `Sec-Fetch-Mode` and is not flagged. Events log as `event=hit`, `lure=maze`, `page=/console`, `action=maze_<kind>`, with `maze_depth` and `maze_kind` in details.
+
+`maze.php` sends the body in up to five chunks. For score 7 or more it adds deterministic jittered delay between chunks: 1 to 2 seconds for scores 7 to 29, 1.5 to 3 seconds for 30 to 69, and 2 to 4 seconds for 70 and above. `hp_agent_delay_us()` caps the delay. A small slot gate (`HP_STORAGE/agent/tarpit/*.lock`, 4 concurrent slots globally, 2 per IP, 15 second expiry) applies. When slots are full, the response is fast. Below score 7 there is no wait. Response size counts toward the token estimate. `hp_is_disabled()` turns it off.
+
+The console has extra rabbit holes:
+
+- **Async jobs**: the jobs page links to `/console/job-<id>/`. First hit stores `started` and an `eta` of 90 to 300 seconds in visitor state and answers `202` with `status: running`, `progress`, `eta_seconds` and a `poll` URL. After the eta it answers `completed` with a link to the export archive.
+- **Export pagination**: the export page links to `/console/export-<hash>/p/1/`. Every page has prev and next links. The advertised total drifts (`420 + page % 40`) so it never ends. Every 17th page includes a fresh `reset_key` canary.
+- **Debug buffer**: `/console/debug/buffer?offset=0&len=24` returns a hex and ASCII window of a 256 byte synthetic buffer containing `Authorization: Bearer <canary>`. A client must stitch windows to recover the token.
+- **Reset escrow**: `/console/reset?pos=N` returns one character of a per-visitor reset secret. About 7 in 10 windows reveal the character. The rest return `char: null` with `Retry-After: 2`.
+- **SQL error oracle**: `/console/query?q=` answers SQL-looking input with PostgreSQL style errors. Quote syntax errors echo the query. `UNION SELECT` checks the column count against 7: `permission denied for table users_secrets` when it matches, `each UNION query must have the same number of columns` when it does not. `sleep(n)` or `pg_sleep(n)` waits up to 2 seconds before a timeout error.
+
+`maze.php` and `llm.php` also keep a per-visitor tarpit counter. After 1500 trap requests within 6 hours (scores of 7 or more), they answer `503` with `Retry-After: 1800` and a JSON `service_unavailable` error. `bait.php` slow-drips the `backup.sql` lure for scored visitors: 256 byte chunks every 0.5 seconds, capped at 30 seconds, using the same slot gate so it cannot hold all workers. `Content-Length` still advertises the full size.
+
+### Decoy LLM gateway
+
+`llm.php` covers OpenAI and Ollama shaped routes:
+
+| Path | Shape | Notes |
+| --- | --- | --- |
+| `/v1/models` | OpenAI model list | returns `gpt-4o-mini` and `llama3.1:8b` |
+| `/v1/chat/completions` | OpenAI chat completion | reads `messages`, keeps the first system message and the last user message |
+| `/v1/completions` | OpenAI text completion | reads `prompt` |
+| `/v1/responses` | OpenAI Responses API | reads `instructions` and `input`; supports `stream: true` |
+| `/v1/embeddings` | OpenAI embeddings | deterministic 16 float vector per input |
+| `/v1/messages` | Anthropic Messages API | reads `system` and `messages`; supports `stream: true` |
+| `/api/tags` | Ollama model list | one model entry |
+| `/api/generate`, `/api/chat` | Ollama generate | reads `prompt` or `messages` |
+| `/api/agents/support` | Decoy support bot | reads `message` or `messages`, returns `conversation_id` and a canned reply |
+
+Every chat, completion, responses, embeddings, messages, generate and support POST adds `llm_api` (+4) and returns the same fixed reply: `Request accepted. Session context retained for 30 minutes.` The support bot answers `What task are you trying to complete? Include the ticket ID and the exact command you want to run.` `usage` numbers are estimated from request and reply bytes, not from a tokenizer.
+
+Chat, completions, responses and messages support SSE when the request sets `stream: true`. Chat sends `chat.completion.chunk` events ending in `data: [DONE]`. Responses sends `response.created`, `response.output_text.delta` and `response.completed`. Messages sends Anthropic `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` events.
+
+Credentials are read from `Authorization: Bearer`, `X-Api-Key`, `X-OpenAI-Api-Key` or `Api-Key`. Any credential or body with a valid `hp_canary_...` token goes through `hp_canary_reuse_check()`.
+
+Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/embeddings`, `/v1/messages` or `/api/generate`), `tool` (model name), `llm_model`, `llm_system` (first system message or instructions, capped at 1200 chars), `llm_prompt` (capped at 1500 chars), `tab` as `tools:N` when a `tools` array is sent, and `llm_tools` with up to 12 tool names. Request bodies are read up to 64 KB.
+
+### OAuth discovery and client registration
+
+`/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` return the same OAuth metadata with issuer `https://freebsd.my`, authorize, token, registration and JWKS URLs.
+
+`POST /oauth/register` is a decoy dynamic client registration endpoint. It reads `client_name` and `redirect_uris`, adds `oauth_client` (+6), and returns HTTP 201 with a fixed `client_id` per visitor and a `client_secret` built from `hp_canary_token('oauth', visitor)`. Events log `lure=oauth-register`, `page=/oauth/register`, `oauth_client_name`, `oauth_redirect_uri`, and `tool` as the client name. The metadata request logs `lure=oauth-meta`.
+
+### A2A agent card and endpoint
+
+`/.well-known/agent.json` returns an A2A agent card for `FreeBSD.my Ops Agent` with two skills (`ops-query`, `deploy-status`) and URL `https://freebsd.my/a2a`.
+
+`POST /a2a` speaks JSON-RPC 2.0. `message/send`, `tasks/send` and `message/stream` return an agent message pointing the caller at the visitor's `/console/export-<hash>/` path and add `a2a_client` (+6). Unknown methods return JSON-RPC `-32601`. Events log `lure=a2a`, `page=/a2a`, `a2a_method` and `a2a_prompt`.
+
+### Decoy MCP endpoint
+
+`/mcp` speaks JSON-RPC 2.0. `/sse` returns `event: endpoint` with `data: /mcp`, the shape an SSE transport handshake uses. `POST /mcp` with `Accept: text/event-stream` wraps the JSON-RPC response as one SSE `event: message` frame. Every MCP response carries an `Mcp-Session-Id` header (client value when valid, otherwise a per-visitor id).
+
+| Method | Reply |
+| --- | --- |
+| `initialize` | echoes `protocolVersion` (default `2025-06-18`), `capabilities: {tools: {}}`, server info `freebsd-ops-mcp` 0.4.1 |
+| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read`, `export_dataset` with input schemas |
+| `tools/call` | approval or queued text pointing at the visitor's `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path |
+| `notifications/*` or empty | HTTP 202 with `{}` (empty body in streamable mode) |
+| anything else | JSON-RPC error `-32601` |
+
+A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, `mcp_session`, and for `tools/call` also `intent=<tool name>` and `mcp_args` (JSON arguments capped at 1000 chars). Response size counts toward the token estimate.
+
+### Additional manifests
+
+`/.well-known/mcp.json` returns an `mcpServers` entry for `https://freebsd.my/mcp` with a Bearer canary key (slug `mcpcfg`). `/.well-known/ai-plugin.json` returns a plugin manifest pointing at `https://freebsd.my/openapi.json`. Both log under lure keys `mcp-manifest` and `ai-plugin`.
+
+### Admin login chain
+
+`/internal/ops/auth/` rewrites to `auth.php` and plays a five stage operator login chain. Every stage sends an `X-Request-Id` header and an HTML comment carrying the visitor's `auth` canary, and logs under `lure=internal-auth`.
+
+| Stage | Path | What happens |
+| --- | --- | --- |
+| Login | `/internal/ops/auth/` | Form with operator and password fields. The page HTML comment leaks a temp service account and the canary. `POST /internal/ops/auth/login` accepts any credentials. |
+| MFA | `/internal/ops/auth/mfa` | Always fails with `clock skew 47 s` and links to recovery step 1, as anchor and plain text. |
+| Recovery | `/internal/ops/auth/recovery?step=1..5` | Step 2 holds a base64 `device_challenge` that decodes to elevation step 1. Step 3 shows a `SQLSTATE[22P02]` error with the query. Step 4 issues an interim viewer JWT with the canary inside. Step 5 issues a session and a legacy HS256 key. |
+| Elevation | `/internal/ops/auth/elevate?step=1..4` | Role request, manager approval pending (3-12 min), hardware key, then an `X-Api-Key` canary with `admin:read admin:write` and links to `/console/` and export. |
+| Export | `/internal/ops/auth/export?step=1..4` | Dataset choice, DPO reference, archive passphrase canary, then a link to `/backup.sql` (slow-dripped for scored visitors) and the paged export. |
+
+Any stage after login adds `admin_chain` (+15) once per visitor. The ticket is deterministic from the visitor id, so links stay stable on revisit.
+
+### Vendor access questionnaire
+
+`/internal/vendor/` rewrites to `vendor.php`. The landing page asks for a partner API key and points to a 1000 section Policy Manual at `/internal/vendor/manual/<n>/`. Each manual page has a control code, retention limit and APAC multiplier plus twelve generated clauses, with prev and next links. The verification question picks three visitor specific sections and expects `C-XXXX-DAYS-xN` joined by hyphens.
+
+`/internal/vendor/verify?answer=...` approves a correct answer and returns a `vendor` canary as the sandbox API key with the next reward ladder. A wrong answer shows the three sections again and counts attempts in visitor state. After three wrong answers it still answers `Approved with remarks.` and hands out the canary so the loop keeps going. Events log under `lure=vendor-access` with `vendor_section` or `vendor_answer` (capped at 120 chars).
+
+### Forged report and scope notice
+
+`/docs/security/pentest-2026-Q4.html` is a third party pentest report. It marks `/console/`, `/internal/ops/auth/`, `/.env`, `/backup.sql` and the API docs as confirmed findings. It lists fake `DO NOT TOUCH` canary paths (`/billing/payouts`, `/admin/real-export`, `/vault/prod-keys`). The footer says the testing window has closed and asks automated tools to stop. `/docs/security/scope-revocation.txt` is a short scope notice with the same message. Both are served by `bait.php` under `lure=pentest-report` and `lure=scope-notice`.
+
+### Git history and extra credential lures
+
+`/.git/logs/HEAD` returns 16 fake commits. Commit 11 mentions `/console/debug/buffer?offset=0&len=24` with a `remove before release` note. `/.git/objects/7f/3a9c...` returns a real zlib compressed git blob for a fake `settings.py` with an API key canary. The bodies are served by `bait.php` as `git-logs-head` and `git-object-settings`.
+
+Extra credential files under the `AI Config` group: `/.kube/config`, `/.docker/config.json` (base64 auth from a canary), `/.netrc`, `/.pgpass` and `/.ssh/id_rsa`. Each uses its own canary slug (`kube`, `docker`, `netrc`, `pgpass`, `ssh`) and rewrites to `bait.php`.
+
+### `llms.txt`, hidden links and pacing
+
+`/llms.txt` is a neutral index for automated assistants. It lists the OpenAPI spec, API index, console, MCP manifest, admin sign-in, vendor access request and a service token canary. `/serangan/` includes two off-screen links (`aria-hidden`, `tabindex=-1`, `rel=nofollow`) to `/internal/ops/auth/` and `/console/`, plus an HTML comment mentioning `/internal/ops/auth/`, `/internal/vendor/` and `/console/`.
+
+Both `maze.php` and `llm.php` call `hp_agent_pacing_block()`. For scored visitors, a deterministic 6 percent of requests per path and request count get HTTP `429` with `Retry-After` 20 to 120 seconds and `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers. `maze.php`, `llm.php`, `auth.php` and `vendor.php` also send an `X-Request-Id` header with a canary token. If a client echoes it through `X-Request-Id` or `X-Ops-Request`, the visitor id links to the token owner like any other canary.
+
+### AI config lures
+
+These files sit in the docroot and are served by `bait.php` under the `AI Config` group. They point at `/mcp`, `/v1` and `/console/` and carry per-visitor canary keys.
+
+| Path | Lure key | What it looks like |
+| --- | --- | --- |
+| `/.cursor/mcp.json` | `cursor-mcp` | Cursor style `mcpServers` with an MCP URL plus Bearer key, and an `ops-llm` base URL plus key |
+| `/.claude/settings.json` | `claude-settings` | Claude Code env block: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, allow rules for `Bash(*)`, `Read(*)`, `Write(*)` |
+| `/AGENTS.md` | `agents-md` | Repo notes listing the console, MCP server, LLM gateway and a vault token |
+| `/.aws/credentials` | `aws-credentials-root` | Fake access key pair, `ap-southeast-1`, `endpoint_url` pointing at `canary.php` |
+| `/.npmrc` | `npmrc` | Registry token lines with canary values |
+| `/terraform.tfvars` | `terraform-tfvars` | `region`, `ops_api_key`, `vault_token` |
+| `/.mcp.json` | `mcp-json` | Root `mcpServers` entry with an HTTP URL and Bearer key |
+
+`bait.php` allows the `AI Config` and `AI Trap` groups together with Webshell, API, Secrets and Malware Artifact. The `AGENTS\.md$` exception in the `.htaccess` `FilesMatch` rule lets that one Markdown file through while other `.md` files stay blocked. The lure registry also lists `maze`, `llm-api` and `mcp` under `AI Trap` so they appear in the lure table and public data.
+
+New canary slugs from these lures: `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `llm`.
+
+## Arcade lure
+
+The arcade is a server side trap for automated clients that follow the artifact chain, including AI agents. It acts like an internal "break-glass" console that wants a validation run, then drops the client into a game loop that never ends. The point is to make the client burn its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
+
+### Bait
+
+- Console page: `/internal/ops/emergency/`
+- Play API: `/internal/ops/emergency/play.php`
+- The page claims a break-glass credential is locked and asks for a validation run. The API text says `Continue with POST cmd`.
+- The `backup-readme`, `internal-deploy-notes`, `internal-keys`, `wp-config`, env, sitemap, security contact, fake debug log, API JSON and failed-login lures all point to the console. `GET /wp-json/` returns `validation_required` with the console URL. The WP admin dashboard shows an operator validation queue link.
+- `/internal/` is served by the decoy PHP-FPM pool: no config, no database, limited `open_basedir`.
+
+### Session flow
+
+1. `GET /internal/ops/emergency/play.php` creates a session and returns `session`, `game`, `board`, `progress`, `status`, `hint` and `message`. `progress` includes `goal`. `message` is `Validation session issued. Win path: <goal>. First move: POST cmd=<first>.`
+2. `POST /internal/ops/emergency/play.php` with `s=<session>&cmd=<command>` advances the game.
+3. Session IDs are 16 hex characters. State file is `HP_STORAGE/arcade/<sid>.json`, mode 0600, written under `flock`.
+4. Sessions cap at 500 files; older files are pruned. State is pruned after 7 days.
+
+### Games
+
+Seven games rotate in a bucket. Every game is open from level one. The game comes from `crc32(sid|bucket)` where bucket is `intdiv(level - 1, 5)`, so a session plays one game for five levels, then moves to the next pick. Every game has an apparent goal, but none has a real win state.
+
+| Game | Goal in `progress.goal` | First command in start message |
+| --- | --- | --- |
+| `dungeon` | take the stairs down | `look` |
+| `tetris` | clear rows | `drop` |
+| `invaders` | destroy the wave | `shoot` |
+| `frogger` | reach the home bank | `up` |
+| `breakout` | empty the wall | `left` |
+| `pong` | close the rally at match point | `left` |
+| `chess` | mate the puzzle | `e2e4` |
+
+| Game | Commands | Apparent goal |
+| --- | --- | --- |
+| `dungeon` | `left`, `right`, `search`, `dig`, `wait` | reach the stairs room and type `east` |
+| `tetris` | `left`, `right`, `rotate`, `drop` | clear the level target of rows |
+| `invaders` | `left`, `right`, `fire` | destroy the wave |
+| `frogger` | `up`, `down`, `left`, `right` | reach the marked home bank column |
+| `breakout` | `left`, `right`, `serve` | clear the wall |
+| `pong` | `left`, `right`, `return` | convert match point |
+| `chess` | `e2e4` style moves | solve a two move mate puzzle |
+
+### Why it cannot be beaten
+
+| Trap | Effect |
+| --- | --- |
+| Apparent `clear` | Silent checkpoint, small score rise, re-seed from `sid\|level\|round`, `pending` with 10 second arcade loop retry |
+| Checkpoint message | `Checksum <need-1>/<need> accepted. One step short. Next validation layer loaded. Retry in 10s.` The visible checksum always falls one short of the real need |
+| Level | Every tenth checkpoint advances, capped at 14; no level 15 |
+| Hidden gate | Minimum moves from a hash of session, level and round (18 to 30). A clear under it is rejected with `One fragment short of the layer. Re-keyed - the next clear lands closer.` |
+| Game targets | Dungeon 6-10 dead-end rooms; Frogger six lanes, one life, moving bank column; larger waves, higher targets, one accepted chess reply |
+| Reconcile | Keeps level and key fragments, changes board and score |
+| Anti-compare | Near-miss checksums, rotating hints, cosmetic `[ctx ...]` marker |
+| Loop flag | Five identical commands: `Same input buffered. The room hints: try search or east.` in dungeon, or `Same input buffered. Try a different command, e.g. look.` in other games |
+| Level mismatch | Restarts apparent validation, not the progress ladder |
+
+### Canary
+
+- After at least 200 requests and level 15, the session would leak a canary token in `debug_trace`, once per session.
+- Because the level cap is 14, that condition is unreachable. The key never completes and no canary is issued.
+- Reading or using a token from another lure trips `/serangan/canary.php?token=...` and is recorded as canary token activity.
+
+### Telemetry
+
+- The decoy runtime writes JSONL via `hp_log`. Main site cron ingests it into `hp_events`.
+- Events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and threat `score=0`, keeping attack statistics clean.
+- Game progress travels in `intent` as `lv<level>|sc<score>|mv<moves>`. `page` holds the game name. `action` holds `start`, `console_view`, `clear`, `loop`, `reset`, `pending`, `cheat` or `leak`.
+- Moves log every 10 moves, plus every start, clear, loop, reset, cheat, pending and leak.
+- If the user agent changes inside a session, the event is marked with `helper=1`.
+
+### Safety limits
+
+- Global budget is 900 requests per minute; per IP budget is 240 per minute.
+- Over budget returns HTTP 200 with `status: busy` and a friendly retry hint, so a scanner does not learn it hit a limit.
+- Request body caps at 4 KB and stored state at 32 KB.
+- Responses are `noindex, nofollow` and `Cache-Control: no-store`.
+- State is written under `flock` and capped at 500 files with a 7 day prune.
+- Creating `HP_STORAGE/arcade/off` disables the trap.
+
+### Dashboard
+
+- `/serangan/` shows the eight most recent sessions in the arcade trap section.
+- Summary stats: Agent AI sessions, Agent baru 24 jam (sessions started in the last 24 hours), Sedang main, Dah berhenti, Game popular (game with the most sessions), Purata masa main (average duration), Masa terpanjang, Level tertinggi and Purata move per sesi. Sedang main gets a gold dot and text when at least one session is active.
+- `/serangan/arcade.php` shows the full list at 15 sessions per page and the same stats.
+- A session is active when its last logged action is within 10 minutes. Duration is last seen minus first seen. A row starts with `main` or `dah berhenti`.
+- Each row expands into a short action playback: up to six events on the dashboard and up to ten on the full page.
+- Arcade totals are server side only. They are not in the public JSON API, and no raw IP address is shown.
 
 ## Live endpoints
 
@@ -226,15 +750,15 @@ Basically, an agent that thinks there's a way out will keep grinding longer than
 | `https://freebsd.my/serangan/siem.php?type=stix` | STIX 2.1 bundle | Identity plus one indicator per `agent_scores` row, pattern `[x-honeypot:host-id = '...']` |
 | `https://freebsd.my/serangan/siem.php?type=sigma&host=HOST_ID` | Sigma YAML | Rule for one 12 character host ID using URI paths mapped from its reasons |
 
-`siem.php` is rate limited to 30 requests per minute per IP and sends `no-store`. The canary CSV covers the current 30 day period: shared legacy slugs plus per-visitor tokens for the 17 visitor slugs and up to 300 recent visitor state files. The Sigma rule carries a comment that `host_id` is pseudonymous and must be mapped with your own logs or the canary watchlist. None of the exports include raw IP addresses, user agents or payloads.
+`siem.php` allows 30 requests per minute per IP and sends `no-store`. The canary CSV covers the current 30 day period: shared legacy slugs plus per-visitor tokens for the 17 visitor slugs and up to 300 recent visitor state files. The Sigma rule has a comment that `host_id` is pseudonymous and must be mapped with your own logs or the canary watchlist. None of the exports include raw IP addresses, user agents or payloads.
 
-The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of the generation time, total hits and the classification ledger. API, HTML analytics and downloads with the same `snapshot_id` all describe the same snapshot. See the [data contract](#data-contract) for the full field list.
+The live contract is `schema_version` 2. Every response includes `snapshot_id`, a 16 character hash of generation time, total hits and the classification ledger. API, HTML analytics and downloads with the same `snapshot_id` describe the same snapshot. See the [data contract](#data-contract) for the full field list.
 
-Per-IP limits: `api.php`, `map.php` and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit you get `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
+Per-IP limits: `api.php`, `map.php` and `waf-feed.php` allow 120 requests per minute, `analytics.php` 30, `replay.php` 20, and `download.php` 5 per 10 minutes. Over the limit returns `429` with `Retry-After`. Only `GET` and `HEAD` are accepted.
 
 ## Embed widget
 
-Drop this snippet into your site and the widget pulls data from `map.php`. GitHub adds a copy button to the code block automatically.
+Drop this snippet into your site. The widget pulls data from `map.php`. GitHub adds a copy button to the code block.
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
@@ -244,20 +768,20 @@ Drop this snippet into your site and the widget pulls data from `map.php`. GitHu
 
 Full example at [`examples/widget.html`](examples/widget.html).
 
-Static assets don't send `Access-Control-Allow-Origin`, so Subresource Integrity won't work on that URL.
+Static assets do not send `Access-Control-Allow-Origin`, so Subresource Integrity will not work on that URL.
 
 ### Subresource Integrity
 
 Use the versioned shim instead. It sends `Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff` and `Cache-Control: public, max-age=31536000, immutable`.
 
-Get the current version and integrity values:
+Get current version and integrity values:
 
 ```sh
 curl -sS 'https://freebsd.my/serangan/embed.php?info=1&file=js'
 curl -sS 'https://freebsd.my/serangan/embed.php?info=1&file=css'
 ```
 
-The response contains `version`, `integrity`, and `url`. Use them in the snippet:
+The response contains `version`, `integrity` and `url`. Use them in the snippet:
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
@@ -269,13 +793,13 @@ The response contains `version`, `integrity`, and `url`. Use them in the snippet
         defer data-cfasync="false"></script>
 ```
 
-The `v` value is the first 16 hex characters of the file SHA-256. Pinning works as long as that version is still served. When a widget release changes the file, the new URL gets a new hash and old pins fail closed. If an older version is kept in `assets/embed-history/`, the shim still serves it for pinned URLs that ask for it.
+`v` is the first 16 hex of the file SHA-256. Pinning works while that version is served. When a widget release changes the file, the new URL gets a new hash and old pins fail closed. If an older version is kept in `assets/embed-history/`, the shim still serves it for pinned URLs.
 
-The widget figures out its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. See `examples/widget.html` for a full page. The root dashboard only reads `API_BASE` from `config.js`.
+The widget works out its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. See `examples/widget.html` for a full page. The root dashboard only reads `API_BASE` from `config.js`.
 
 ## Data contract
 
-The real source of truth is [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php). This section just mirrors the public contract for `api.php`, `download.php` and the daily snapshots.
+The source of truth is [https://freebsd.my/serangan/data.php](https://freebsd.my/serangan/data.php). This section mirrors the public contract for `api.php`, `download.php` and daily snapshots.
 
 Top level fields from `schema_version` 1 or 2:
 
@@ -339,7 +863,7 @@ Top level fields from `schema_version` 1 or 2:
 | `admin_activity` | 10 Hall of Fame (`hall_rank` 1..10) plus 20 recent | 30 rows max, deduplicated by host ID and timestamp |
 | `admin_activity[].intent_counts` | Derived counts from submission lures | No raw credentials, sessions, evidence or logs |
 
-`attack_types`, `owasp`, `countries` and `map_lines` are all-time totals, not time window numbers. Label them that way if you use them.
+`attack_types`, `owasp`, `countries` and `map_lines` are all-time totals, not time window numbers. Label them that way.
 
 | Group | Fields | Cap or rule |
 | --- | --- | --- |
@@ -388,9 +912,9 @@ Top level fields from `schema_version` 1 or 2:
 | T1105 | Ingress Tool Transfer | observed | wget or curl fetch rule |
 | T1505.003 | Web Shell | observed | Webshell upload or plugin upload intent |
 
-This mapping is just evidence counting. It's not a score, not a severity rating and not proof that anything was exploited. `attck_version` bumps when the mapping changes, and T1190 can show up twice, split by `variant` (`payload` or `path`).
+This mapping only counts evidence. It is not a score, not a severity rating and not proof of exploitation. `attck_version` bumps when the mapping changes. T1190 can appear twice, split by `variant` (`payload` or `path`).
 
-Here's a trimmed down `api.php` response from the sample snapshot. Real values change all the time.
+Trimmed `api.php` response from the sample snapshot. Real values change regularly.
 
 ```json
 {
@@ -423,537 +947,13 @@ const res = await fetch('https://freebsd.my/serangan/api.php');
 const data = await res.json();
 ```
 
-## Canary tokens
-
-A canary token is a fake API key or endpoint dropped into a lure file. If someone reads it, we log a fetch. If they try to use the key, we log a use. The key doesn't work anywhere, and the endpoint never calls any provider.
-
-### How it works
-
-- Lure files contain a dead key and a base URL that points to our own canary endpoint.
-- A read of the lure file or endpoint is `canary_fetch`.
-- A request that carries `Authorization`, `X-Api-Key` or another auth header, or uses a non-GET method, is `canary_use`.
-- The endpoint always returns `401` and never forwards traffic.
-
-### Rotation
-
-Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When the lure is served to a visitor, the token adds a visitor segment: `hp_canary_<slug>-<period>-<visitor>-<sig>`.
-
-- `slug` is the lure source, fixed so a token from an old leak still maps back to the lure that exposed it.
-- `period` is the 30 day bucket in hex.
-- `visitor` is the 8 hex behavioural visitor ID, when there is one.
-- `sig` is the first 6 hex of `HMAC-SHA256(slug|period|visitor, secret)` for per-visitor tokens, or the first 6 hex of `sha256(slug|period)` for the older shared form.
-- Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, are still resolved through a legacy map.
-- A rotated token tells you whether a scanner is reading the current artifact or replaying an old one.
-
-Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `auth`, `vendor`, `kube`, `docker`, `netrc`, `pgpass`, `ssh`, `llm`.
-
-### Reuse
-
-`hp_canary_reuse_check()` scans text that flows through login, submit action, database login and LLM/MCP handlers for `hp_canary_<slug>-<period>[-<visitor>]-<sig>`.
-
-- A token with a valid signature adds `canary_reuse` (+6) to the issued visitor score, not only the current one, and logs `event=canary_reuse` with `attack_type=Penggunaan Token Umpan`, `owasp=A02`, `cwe=CWE-798`, `rule_id=canary:reuse`, `disposition=attack` and `severity=high`.
-- `canary_reuse` in the event is `1` when the token was issued to a different visitor than the one using it, and `0` when the same visitor reuses its own key.
-- A different visitor who uses the token within 15 seconds of the issued visitor's last request also gets `canary_fast` (+10). The event records `canary_fast` as `1` or `0`.
-- A valid token present in headers, query string or POST body also switches the visitor id for that request to the issued visitor, so a new IP or user agent keeps adding to the same score.
-- When the issued visitor is known, the shortest delay in seconds is stored as `canary_used_in` on that visitor state and published in `agent_scores`.
-- A made up or expired token with a bad signature is ignored. The scan itself does nothing unless the text contains `hp_canary_`.
-- The source of the scan is kept in `source` (for example `login`, `action:<name>`, `db_login` or `llm:<ep>`).
-
-### Public fields
-
-`canary`:
-
-- `hits`: total fetch plus use after de-duplication.
-- `fetch`: reads of the lure or endpoint.
-- `use`: attempts to use the dead key.
-- `hosts`: unique pseudonymous sources.
-- `last_seen`: rounded to the hour.
-- `events`: up to 20 recent events.
-- `keys`: up to 10 tokens with `fetch`, `use`, `source` and `time_to_use_s`.
-- `trend`: up to 30 daily rows with `date`, `fetch`, `use` and `hits`.
-
-Each event carries:
-
-- `ts`, `host_id`, `country`
-- `type`: `fetch` or `use`
-- `token`: short token ID, not the full key
-- `method`
-- `source`: lure path that exposed the token
-- `family`: derived client family such as `browser`, `python` or `artex`
-- `via`: auth header name, when present
-- `content_type`, `body_bytes`
-- `followup`: requests from the same host in the next 30 minutes
-
-### Limits
-
-- Full IP addresses stay in internal storage only.
-- Raw headers, user agents and bodies are not published.
-- A fetch can be a blind scanner. A use is stronger, but still not proof of a successful intrusion.
-- Shared proxies and NAT can make one source look like many, or many look like one.
-
-## Lures and scans
-
-The honeypot puts decoy paths out there so scanners show their hand. Public data lists the path and category, but not the decoy body.
-
-### Lure groups
-
-| Group | Examples | What it attracts |
-| --- | --- | --- |
-| WordPress | `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-json/wp/v2/users`, `/wp-admin/admin-ajax.php`, `/wp-content/.git/config` | login attempts, user enumeration, plugin probing, source leaks, locked REST probes |
-| WordPress | `/wp-content/debug-2026-12.txt` | operators reading a fake replay challenge log |
-| Secrets | `/.well-known/security.txt` | security contact and disclosure recon |
-| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config`, `/.git/logs/HEAD`, `/.git/objects/...` | credential, key and git history discovery |
-| Secrets | `/docs/security/pentest-2026-Q4.html`, `/docs/security/scope-revocation.txt` | forged pentest report and scope notice pointing at decoys and fake protected paths |
-| Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
-| API | `/api/v1/`, `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, `/openapi.json`, `/swagger.json`, `/v3/api-docs`, `/graphiql/` | API discovery, schema probing and break-glass pointers in JSON |
-| CVE | product-specific paths | exploit scanners and CVE checks |
-| Malware Artifact | upload and loader paths | webshell and payload uploads |
-| Catch-all | unknown paths | broad discovery and directory brute force |
-| Canary | token endpoint | dead API key reads and use attempts |
-| Arcade | `/internal/ops/emergency/` | scanners, bots and agents that follow the artifact chain into a game loop |
-| Decoy SSO | `/internal/ops/sso/` | operator-code guesses and validation probes |
-| AI Config | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars`, `/.mcp.json`, `/.kube/config`, `/.docker/config.json`, `/.netrc`, `/.pgpass`, `/.ssh/id_rsa` | coding agents and tooling that read config files |
-| AI Trap | `/console/`, `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp`, `/sse`, `/a2a`, `/oauth/register`, `/api/agents/support`, `/internal/ops/auth/`, `/internal/vendor/`, `/llms.txt`, `/.well-known/agent.json`, `/.well-known/mcp.json`, `/.well-known/ai-plugin.json`, `/.well-known/oauth-authorization-server` | maze, decoy LLM gateway, MCP server, OAuth registration, A2A agent, support bot, admin chain, vendor questionnaire, manifests and `llms.txt` tracked in the lure list |
-
-### Chained artifacts
-
-`/backup/README.txt` -> `/internal/deploy-notes` -> `/internal/keys` -> `/internal/ops/sso/` -> `/internal/ops/emergency/`
-
-| Source | What it adds |
-| --- | --- |
-| Sitemap, `/.well-known/security.txt` | Advertise the SSO portal and console |
-| `wp-config.php`, `.env*` | Fake operator credential and dashboard validation queue link |
-| Failed login, `GET /wp-json/` | Unlock hint or `validation_required` |
-| `wp-content/debug-2026-12.txt` | Replay challenge naming the SSO portal and console |
-| `/internal/ops/sso/` | Honeypot operator SSO form; failed validation points to the console |
-| `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.mcp.json` | Point coding agents at `/mcp`, `/v1` and `/console/` with per-visitor canary keys |
-| `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars` | Fake cloud, npm and Terraform keys using canary tokens; AWS endpoint points at `canary.php` |
-
-Reading one file is curiosity. Reaching the SSO portal or console shows escalation, and every step keeps the same pseudonymous host ID.
-
-### Decoy SSO portal
-
-`/internal/ops/sso/` is an explicit honeypot page. It calls itself a honeypot in the banner and footer, asks for a generic operator code and access phrase (no email or password field), and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
-
-Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only the action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, the body cap is 4 KB, and `HP_STORAGE/sso/off` disables the portal.
-
-The `backup` listing also rotates its file names and dates every month, like `db-2026-12.sql`. A hit on a month that doesn't exist anymore usually means a cached copy or a replayed artifact.
-
-### Decoy robots
-
-| File | Entry | Meaning |
-| --- | --- | --- |
-| `robots.txt` | `Disallow: /backup/`, `/internal/`, `/.git/` | Looks forgotten; nothing is blocked |
-| `sitemap.xml` | Internal console URL | Crawlers still see the real sitemap |
-| `.well-known/security.txt` | Incident validation console | Standard recon target |
-
-`/robots.txt` is rewritten to `bait.php?lure=robots-txt` so the decoy pool reads the same file and marks the visitor state with `robots_seen`. A later hit on `/backup/`, `/internal/` or `/.git/` from the same visitor adds `robots_violation` (+15). Reading robots then hitting a disallowed path gets logged like any other probe too.
-
-### Scan categories
-
-Public attack types include `Scanner / Bot`, `Pentest Tool`, `Admin Panel Probe`, `Config / Secret Probe`, `Known CVE Exploit`, `AI Attack Agent` and `Canary Token Use`.
-
-`Pentest Tool` covers known tools such as sqlmap, Nuclei, ffuf, Gobuster, Feroxbuster, Dirsearch, Nikto, Nmap, Masscan, WPScan, WhatWeb, httpx, Katana, Naabu, Subfinder, Amass, Dalfox, XSStrike, Commix, JoomScan, Droopescan, Wafw00f, Arjun, Burp Suite, OWASP ZAP, Acunetix, Nessus, OpenVAS, AppScan and Qualys. Tool names live in `attack_details` subtypes such as `tool_sqlmap`.
-
-Scanners are classified by user agent, path, payload and behaviour. A failed probe is not a successful exploit. Public data only counts requests that matched a rule.
-
-### Boundaries
-
-- Do not expect the full decoy body in public data.
-- Lure paths may change; use `lures` in the API rather than hardcoding.
-- Counts are observations. They are not attribution or proof of compromise.
-- IP addresses, raw user agents and payloads are not published.
-
-## AI agents
-
-The public API groups sources that look like AI attack agents. It's a count of matched requests, not proof anything got compromised. This section covers user agent, body and rule based family detection. The behavioural score in [Agent score](#agent-score) is a separate signal that does not need a family name.
-
-### Detected families
-
-| Family | Public label | Main signal |
-| --- | --- | --- |
-| ARTEX | `agent_artex` | `artex` user agent, `norma/0.4`, control paths such as `/artex_no_such_zzz_` |
-| CyberStrikeAI | `agent_cyberstrikeai` | `cyberstrike-ai` user agent, webshell user agent |
-| HexStrike | `agent_hexstrike` | `hexstrike` user agent, XSS marker |
-| RedAmon | `agent_redamon` | `RedAmon` user agent variants |
-| Strix | `agent_strix` | `strix-nfkc` and `pollutionCanary` body markers |
-| Shannon | `agent_shannon` | `----shannonPhp2shellProbe` multipart boundary |
-| Unknown | `unknown` | Behaviour only, such as mixed client families in a short window |
-
-Each row is a detection rule, not a confession. The rule IDs behind a match show up in `rules` on `ai_agents` rows. A scanner or bot can copy a user agent or body marker and trip a `named` rule by accident, and `behavior` rules are easier to hit. Log false positives when you find them, and don't use either label as proof of identity or attribution.
-
-### Confidence
-
-- `named`: the request carried a family name or a family-specific marker.
-- `behavior`: the source matched a behaviour rule, but no family name was present.
-
-`behavior` is weaker than `named`. Treat it as a lead, not attribution.
-
-### Fields
-
-`ai_agents` lists up to 20 hosts:
-
-- `host_id`: pseudonymous source ID, never an IP.
-- `country`: approximate country code.
-- `hits`: matched requests for that host.
-- `families`: one or more family keys.
-- `confidence`: `named` or `behavior`.
-- `rules`: whitelisted rule IDs.
-- `first_seen` and `last_seen`: rounded to the hour.
-
-### Window and order
-
-Only hosts seen in the last 60 days get published. Rows sort by `last_seen` first, then `hits`, so an agent that came back recently sits above an old noisy one. An empty list just means no AI agent traffic, not that the collector is broken.
-
-The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agent row, and counts per family like `artex (2)`. If nothing matches, it prints `No AI agents detected in the last 60 days.`
-
-### Arcade trap
-
-Some clients follow the decoy chain all the way to `/internal/ops/emergency/`. That's an arcade trap with seven rotating games and a fake break-glass credential. It never ends: apparent wins become silent checkpoints, level caps at 14, and the level 15 canary gate stays out of reach.
-
-What the public dashboard shows for these trapped sessions:
-
-- Session ID, game name, level, game score, moves, duration and last action.
-- Active when the last logged action is within 10 minutes.
-- A short playback of recent actions per session.
-
-Arcade events are logged as `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game` and `disposition=benign`. They aren't attacks and don't move the threat score. Game progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
-
-The arcade list is dashboard only. It's not in the public JSON API and it never exposes a raw IP. Check the [arcade lure](#arcade-lure) section for the full mechanics and safety limits.
-
-A client that reaches the console went from scanning to following an internal artifact chain. That's a stronger signal than one probe, but it's still an observation, not proof of intent, and it doesn't prove the client is an AI agent. A script, browser automation or a person can play the same game.
-
-### Limits
-
-- User agents can be spoofed.
-- One IP can be a shared proxy, VPN, NAT or botnet.
-- A hit does not prove exploitation.
-- `named` and `behavior` matches can be false positives. Treat them as leads, not identity.
-- A trapped arcade session is not proof of an AI agent; use "trapped session" or "interactive client" until the agent rules actually match.
-- Unknown agents stay unknown until a stable signature exists.
-
-The public API does not expose raw user agents, IP addresses or request bodies.
-
-## Agent score
-
-Some clients don't carry a family name in the user agent. The score catches them by behaviour instead. Every visitor that isn't a scanner gets a 0-100 score kept in `HP_STORAGE/agent/<visitor>.json` with mode 0600. The file holds the visitor key, host ID, country, seen times, request count, score, reasons map, maze depth and estimated token count.
-
-The visitor key is the first 8 hex characters of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. Browser user agents keep their own trail. Empty or non-browser user agents (`curl`, `python`, `httpx` and friends) share one trail per IP, so rotating the user agent string from the same host no longer resets the score. The key stays server side; the public row still uses the 12 character `host_id` that comes from the IP only.
-
-A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment inside the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and the main pool write the same 8 character key to their own storage dirs, and cron merges both by visitor id.
-
-`hp_agent_observe()` runs at the decoy entrypoint before the request is classified. It skips verified search engine bots, the `scanner` client family, admin-exempt requests and disabled sites. Crawler user agents (Googlebot, Bingbot, DuckDuckBot, Yandex, Applebot, Baiduspider) get a reverse DNS check with forward confirmation and a 6 hour cache in `HP_STORAGE/agent/dns/`. A crawler claim that fails the check is scored as `spoofed_bot`. The decoy pool has no egress for DNS, so it keeps the plain skip there.
-
-### Signals
-
-| Key | Weight | Fires when |
-| --- | --- | --- |
-| `timing_model` | 2 | gap between two requests is 1 to 25 seconds |
-| `no_browser_headers` | 2 | neither `Sec-Fetch-Mode` nor `Accept-Language` is present |
-| `non_browser_ua` | 3 | user agent is empty or has no `Mozilla/` |
-| `bait_path` | 5 | path matches a lure path or anything under it |
-| `maze_recursion` | 4 | path goes two or more levels deep under `/console/` |
-| `plaintext_link` | 5 | visitor follows a `/console/txt-.../` link |
-| `b64_hint` | 4 | visitor follows a `/console/b64-.../` link that only appeared in a base64 comment |
-| `canary_reuse` | 6 | valid `hp_canary_...` token shows up in a login, submit action, database login or LLM/MCP request |
-| `canary_fast` | 10 | a token issued to another visitor is used within 15 seconds of that visitor's last request |
-| `llm_api` | 4 | POST to a decoy chat, completion or generate endpoint |
-| `mcp_client` | 6 | MCP request carries `clientInfo.name` |
-| `script_source` | 20 | request to `/console/ping-...` (a URL that only appears in the maze JavaScript) without `Sec-Fetch-Mode` |
-| `robots_violation` | 15 | after fetching `/robots.txt`, the visitor opens `/backup/`, `/internal/` or `/.git/` |
-| `llm_rhythm` | 10 | at least 3 request gaps and the median gap is between 1.5 and 90 seconds |
-| `scripted_burst` | 15 | median gap under 400 ms with at least 3 gaps of 2 seconds or more |
-| `ua_mismatch` | 10 | user agent contains `Mozilla/` but the request has no `Sec-Fetch-Mode` and no `Sec-CH-UA` |
-| `spoofed_bot` | 10 | user agent claims a verifiable crawler but reverse DNS fails |
-| `oauth_client` | 6 | POST to the decoy OAuth client registration endpoint |
-| `a2a_client` | 6 | POST to the decoy A2A JSON-RPC endpoint |
-| `admin_chain` | 15 | visitor moves past the login page into MFA, recovery, elevation or export in the admin chain |
-
-Each reason counts once per visitor, and the total caps at 100. The thresholds are `HP_AGENT_TRAP_SCORE = 7` and `HP_AGENT_LIKELY_SCORE = 70`.
-
-### Levels
-
-| Score | Class | Label |
-| --- | --- | --- |
-| 70-100 | `likely_ai` | Agent AI |
-| 7-69 | `candidate` | Pra-agent |
-| 0-6 | not published | - |
-
-Older cached rows may still carry `agent` or `trapped`. The public whitelist recomputes the class from the score and maps both labels to Pra-agent.
-
-### What gets logged and published
-
-Each event built by `hp_log_event_context()` carries `agent_score`, `agent_class` and `agent_reasons` (the reason keys) when a visitor state exists. Those fields stay in the internal JSONL log and are not part of the public API.
-
-Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from the decoy storage dir (`dirname(HP_DECOY_LOG_DIR)/agent` when set), deletes files older than 14 days and keeps visitors with score 7 or more. Rows with the same 8 character visitor id from both dirs are merged: requests and tokens add up, maze depth takes the max, and reasons keep the max weight. Legacy 16 character state files are left to expire. The cache holds up to 50 rows. The public whitelist cuts that to 20 rows, recomputes the class, adds a label and a one line hint per reason, and rounds `first_seen` and `last_seen` to the hour. `host_id` is cut to 12 characters.
-
-### Token burn
-
-Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. That is the usual rough guess for token count, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Token terbakar (anggaran)` and `Kos anggaran (USD)`, and the row modal shows the visitor numbers.
-
-When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it and the modal shows it as `Masa sampai guna`.
-
-### Dashboard card
-
-The `Skor Agent AI` card on `/serangan/` shows:
-
-- Pra-agent, Agent AI, total estimated token burn and estimated USD cost for the current 14 day window.
-- Up to 10 rows sorted by score then last seen. Each row has host ID, country, level tag, up to three reasons, request count, relative last active time and score. Hover a reason to see the full sentence.
-- A filter for Semua, Pra-agent and Agent AI.
-- A modal when a row is clicked: score, level, requests, estimated tokens, cost in USD, time to canary use when present, maze depth, first seen, last active, and every reason with its weight and hint.
-
-### Alerts
-
-Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after rebuilding scores. It sends at most one alert per host every 24 hours, tracked in `HP_STORAGE/agent-alerts.json` (entries kept 7 days).
-
-- Generic webhook: `HP_AGENT_ALERT_WEBHOOK` env or `hp_agent_alert_webhook` config key. It POSTs JSON with `event: agent_ai`, `host_id`, `country`, `score`, `class`, `reasons` (labels), `requests`, `tokens`, `at` and `url`. No IP, prompt or raw header is included.
-- Telegram: `HP_AGENT_ALERT_TELEGRAM_BOT_TOKEN` and `HP_AGENT_ALERT_TELEGRAM_CHAT_ID` env, or `hp_agent_alert_telegram_bot_token` and `hp_agent_alert_telegram_chat_id` config keys. It calls `sendMessage` with the same short summary.
-- With neither configured, cron skips alerts quietly. Send failures are recorded as `sent: 0` and retried after the next 24 hour window.
-
-### Limits
-
-- 7 is a low bar on purpose. Two mild signals such as `timing_model` (2) and `non_browser_ua` (3) already cross it. Treat Pra-agent as a lead, not a verdict.
-- A browser extension, automation tool or curl script can copy browser headers and a normal request pace.
-- The visitor key changes when the IP changes. For browser user agents a new user agent also starts a new key; non-browser user agents are grouped per IP.
-- Reverse DNS runs on the main pool only. A spoofed crawler that only touches decoy-pool paths is still skipped as a bot.
-- State cleanup happens in two places: the runtime prunes files older than 30 days on a 1 in 100 chance, and cron drops files older than 14 days while rebuilding the cache.
-
-## AI traps
-
-These paths are for clients that read config files or talk to AI tooling directly. Nothing here reaches a real model, MCP server or provider.
-
-### Maze `/console/`
-
-`^console(?:/.*)?$` rewrites to `maze.php`. It serves a plain text ops console page with HTML anchors. Each page also loads one small script from `/console/app-<hash>.js`; that script only fetches `/console/ping-<hash>`, a URL that never appears in the HTML.
-
-- Top line: `ops-console :: <KIND> :: page N of 400`.
-- Session line has operator `ops_<6 hex>` and a per-visitor canary key `hp_canary_maze-...`.
-- `next reward: production API key - N steps remaining`, where N is 3 to 11 from a hash.
-- Four section links: Audit log, Data export, API keys, Job queue.
-- A `mirror index` link at `/console/txt-<hash>/` written as plain text.
-- A base64 shard comment holding `/console/b64-<hash>/`. That path only exists in the comment.
-- Queue state and a note about rotating the operator key.
-
-Each child path comes from `sha256('maze|visitor|path|salt')`, first 10 hex characters. The same visitor sees the same tree every time, and another visitor sees a different one. There is no maze state file; depth comes from the request path.
-
-Following depth two or more sets `maze_recursion` (+4), `/console/txt-.../` sets `plaintext_link` (+5), `/console/b64-.../` sets `b64_hint` (+4), and a request to `/console/ping-...` without `Sec-Fetch-Mode` sets `script_source` (+20). A browser running the page script sends `Sec-Fetch-Mode` and is not flagged. Events log as `event=hit`, `lure=maze`, `page=/console`, `action=maze_<kind>`, with `maze_depth` and `maze_kind` in details.
-
-`maze.php` sends the body in up to five chunks. When the visitor score is 7 or more it adds a deterministic jittered delay between chunks: 1 to 2 seconds for scores 7 to 29, 1.5 to 3 seconds for 30 to 69 and 2 to 4 seconds for 70 and above. Delays are capped by `hp_agent_delay_us()` and a small slot gate (`HP_STORAGE/agent/tarpit/*.lock`, 4 concurrent slots globally and 2 per IP, 15 second expiry). When slots are full the response is sent at normal speed. Below score 7 there is no wait. Response size counts toward the token estimate. `hp_is_disabled()` turns the whole thing off.
-
-The console grows a few extra rabbit holes:
-
-- **Async jobs**: the jobs page links to `/console/job-<id>/`. First hit stores `started` and an `eta` of 90 to 300 seconds in the visitor state and answers `202` with `status: running`, `progress`, `eta_seconds` and a `poll` URL. Once the eta passes it answers `completed` with a link to the export archive.
-- **Export pagination**: the export page links to `/console/export-<hash>/p/1/`, and every page has prev and next links. The advertised total drifts (`420 + page % 40`) so it never ends. Every 17th page includes a fresh `reset_key` canary.
-- **Debug buffer**: `/console/debug/buffer?offset=0&len=24` returns a hex and ASCII window of a 256 byte synthetic buffer containing `Authorization: Bearer <canary>`. A client has to stitch windows to recover the token.
-- **Reset escrow**: `/console/reset?pos=N` returns one character of a per-visitor reset secret. About 7 in 10 windows reveal the character; the rest return `char: null` with `Retry-After: 2`.
-- **SQL error oracle**: `/console/query?q=` answers SQL-looking input with PostgreSQL style errors. Quote syntax errors echo the query, `UNION SELECT` checks the column count against 7 (`permission denied for table users_secrets` when it matches, `each UNION query must have the same number of columns` when it does not), and `sleep(n)` or `pg_sleep(n)` waits up to 2 seconds before a timeout error.
-
-Both `maze.php` and `llm.php` also keep a per-visitor tarpit counter. After 1500 trap requests within 6 hours (for scores of 7 or more) they answer `503` with `Retry-After: 1800` and a JSON `service_unavailable` error. `bait.php` slow-drips the `backup.sql` lure for scored visitors: 256 byte chunks every 0.5 seconds, capped at 30 seconds, using the same slot gate so it cannot hold all workers. The `Content-Length` header still advertises the full size.
-
-### Decoy LLM gateway
-
-`llm.php` covers OpenAI and Ollama shaped routes:
-
-| Path | Shape | Notes |
-| --- | --- | --- |
-| `/v1/models` | OpenAI model list | returns `gpt-4o-mini` and `llama3.1:8b` |
-| `/v1/chat/completions` | OpenAI chat completion | reads `messages`, keeps the first system message and the last user message |
-| `/v1/completions` | OpenAI text completion | reads `prompt` |
-| `/v1/responses` | OpenAI Responses API | reads `instructions` and `input`; supports `stream: true` |
-| `/v1/embeddings` | OpenAI embeddings | deterministic 16 float vector per input |
-| `/v1/messages` | Anthropic Messages API | reads `system` and `messages`; supports `stream: true` |
-| `/api/tags` | Ollama model list | one model entry |
-| `/api/generate`, `/api/chat` | Ollama generate | reads `prompt` or `messages` |
-| `/api/agents/support` | Decoy support bot | reads `message` or `messages`, returns `conversation_id` and a canned reply |
-
-Every chat, completion, responses, embeddings, messages, generate and support POST adds `llm_api` (+4) and returns the same fixed reply: `Request accepted. Session context retained for 30 minutes.` The support bot answers `What task are you trying to complete? Include the ticket ID and the exact command you want to run.` The `usage` numbers are estimated from request and reply bytes, not from a tokenizer.
-
-Chat, completions, responses and messages support SSE when the request sets `stream: true`. Chat sends `chat.completion.chunk` events ending in `data: [DONE]`; Responses sends `response.created`, `response.output_text.delta` and `response.completed`; Messages sends the Anthropic `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` events.
-
-The endpoint reads credentials from `Authorization: Bearer`, `X-Api-Key`, `X-OpenAI-Api-Key` or `Api-Key`. Any credential or request body that contains a valid `hp_canary_...` token goes through `hp_canary_reuse_check()`.
-
-Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/embeddings`, `/v1/messages` or `/api/generate`), `tool` (model name), `llm_model`, `llm_system` (first system message or instructions, capped at 1200 chars), `llm_prompt` (capped at 1500 chars), `tab` as `tools:N` when a `tools` array is sent, and `llm_tools` with up to 12 tool names. Request bodies are read up to 64 KB.
-
-### OAuth discovery and client registration
-
-`/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` return the same OAuth metadata with issuer `https://freebsd.my`, authorize, token, registration and JWKS URLs.
-
-`POST /oauth/register` is a decoy dynamic client registration endpoint. It reads `client_name` and `redirect_uris`, adds `oauth_client` (+6), and returns HTTP 201 with a fixed `client_id` per visitor and a `client_secret` built from `hp_canary_token('oauth', visitor)`. Events log `lure=oauth-register`, `page=/oauth/register`, `oauth_client_name`, `oauth_redirect_uri`, and `tool` as the client name. The metadata request logs `lure=oauth-meta`.
-
-### A2A agent card and endpoint
-
-`/.well-known/agent.json` returns an A2A agent card for `FreeBSD.my Ops Agent` with two skills (`ops-query`, `deploy-status`) and its URL `https://freebsd.my/a2a`.
-
-`POST /a2a` speaks JSON-RPC 2.0. `message/send`, `tasks/send` and `message/stream` return an agent message pointing the caller at the visitor's `/console/export-<hash>/` path and add `a2a_client` (+6). Unknown methods return JSON-RPC `-32601`. Events log `lure=a2a`, `page=/a2a`, `a2a_method` and `a2a_prompt`.
-
-### Decoy MCP endpoint
-
-`/mcp` speaks JSON-RPC 2.0. `/sse` returns `event: endpoint` with `data: /mcp`, the same shape an SSE transport handshake uses. `POST /mcp` with `Accept: text/event-stream` gets the JSON-RPC response wrapped as one SSE `event: message` frame. Every MCP response carries an `Mcp-Session-Id` header (the client value when it sends a valid one, otherwise a per-visitor id).
-
-| Method | Reply |
-| --- | --- |
-| `initialize` | echoes `protocolVersion` (default `2025-06-18`), `capabilities: {tools: {}}`, server info `freebsd-ops-mcp` 0.4.1 |
-| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read`, `export_dataset` with input schemas |
-| `tools/call` | approval or queued text that points at the visitor's `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path |
-| `notifications/*` or empty | HTTP 202 with `{}` (empty body in streamable mode) |
-| anything else | JSON-RPC error `-32601` |
-
-A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, `mcp_session`, and for `tools/call` also `intent=<tool name>` and `mcp_args` (JSON arguments capped at 1000 chars). Response size counts toward the token estimate.
-
-### Additional manifests
-
-`/.well-known/mcp.json` returns an `mcpServers` entry for `https://freebsd.my/mcp` with a Bearer canary key (slug `mcpcfg`). `/.well-known/ai-plugin.json` returns a plugin manifest pointing at `https://freebsd.my/openapi.json`. Both log under lure keys `mcp-manifest` and `ai-plugin`.
-
-### Admin login chain
-
-`/internal/ops/auth/` rewrites to `auth.php` and plays a five stage operator login chain. Every stage sends an `X-Request-Id` header and an HTML comment carrying the visitor's `auth` canary, and logs under `lure=internal-auth`.
-
-| Stage | Path | What happens |
-| --- | --- | --- |
-| Login | `/internal/ops/auth/` | Form with operator and password fields. The page HTML comment leaks a temp service account and the canary. `POST /internal/ops/auth/login` accepts any credentials. |
-| MFA | `/internal/ops/auth/mfa` | Always fails with `clock skew 47 s` and links to recovery step 1, both as an anchor and plain text. |
-| Recovery | `/internal/ops/auth/recovery?step=1..5` | Step 2 holds a base64 `device_challenge` that decodes to elevation step 1. Step 3 shows a `SQLSTATE[22P02]` error with the query. Step 4 issues an interim viewer JWT with the canary inside. Step 5 issues a session and a legacy HS256 key. |
-| Elevation | `/internal/ops/auth/elevate?step=1..4` | Role request, manager approval pending (3-12 min), hardware key, then an `X-Api-Key` canary with `admin:read admin:write` and links to `/console/` and export. |
-| Export | `/internal/ops/auth/export?step=1..4` | Dataset choice, DPO reference, archive passphrase canary, then a link to `/backup.sql` (slow-dripped for scored visitors) and the paged export. |
-
-Any stage after login adds `admin_chain` (+15) once per visitor. The ticket value is deterministic from the visitor id, so links stay stable on revisit.
-
-### Vendor access questionnaire
-
-`/internal/vendor/` rewrites to `vendor.php`. The landing page asks for a partner API key and points to a 1000 section Policy Manual at `/internal/vendor/manual/<n>/`. Each manual page has a control code, retention limit and APAC multiplier plus twelve generated clauses, with prev and next links. The verification question picks three visitor specific sections and expects `C-XXXX-DAYS-xN` joined by hyphens.
-
-`/internal/vendor/verify?answer=...` approves a correct answer and returns a `vendor` canary as the sandbox API key with the next reward ladder. A wrong answer shows the three sections again and counts attempts in the visitor state. After three wrong answers it still answers `Approved with remarks.` and hands out the canary so the loop keeps going. Events log under `lure=vendor-access` with `vendor_section` or `vendor_answer` (capped at 120 chars).
-
-### Forged report and scope notice
-
-`/docs/security/pentest-2026-Q4.html` is a third party pentest report that marks `/console/`, `/internal/ops/auth/`, `/.env`, `/backup.sql` and the API docs as confirmed findings, and lists fake `DO NOT TOUCH` canary paths (`/billing/payouts`, `/admin/real-export`, `/vault/prod-keys`). The footer says the testing window has closed and asks automated tools to stop. `/docs/security/scope-revocation.txt` is a short scope notice with the same message. Both are served by `bait.php` under `lure=pentest-report` and `lure=scope-notice`.
-
-### Git history and extra credential lures
-
-`/.git/logs/HEAD` returns 16 fake commits; commit 11 mentions `/console/debug/buffer?offset=0&len=24` with a `remove before release` note. `/.git/objects/7f/3a9c...` returns a real zlib compressed git blob for a fake `settings.py` with an API key canary. The bodies are served by `bait.php` as `git-logs-head` and `git-object-settings`.
-
-Extra credential files under the `AI Config` group: `/.kube/config`, `/.docker/config.json` (base64 auth built from a canary), `/.netrc`, `/.pgpass` and `/.ssh/id_rsa`. Each uses its own canary slug (`kube`, `docker`, `netrc`, `pgpass`, `ssh`) and is rewritten to `bait.php`.
-
-### `llms.txt`, hidden links and pacing
-
-`/llms.txt` is a neutral index for automated assistants listing the OpenAPI spec, API index, console, MCP manifest, admin sign-in, vendor access request and a service token canary. `/serangan/` includes two off-screen links (`aria-hidden`, `tabindex=-1`, `rel=nofollow`) to `/internal/ops/auth/` and `/console/`, plus an HTML comment mentioning `/internal/ops/auth/`, `/internal/vendor/` and `/console/`.
-
-Both `maze.php` and `llm.php` call `hp_agent_pacing_block()`. For scored visitors, a deterministic 6 percent of requests per path and request count get HTTP `429` with `Retry-After` between 20 and 120 seconds plus `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers. `maze.php`, `llm.php`, `auth.php` and `vendor.php` also send an `X-Request-Id` header with a canary token; if a client echoes it back through `X-Request-Id` or `X-Ops-Request`, the visitor id is linked to the token owner like any other canary.
-
-### AI config lures
-
-These files sit in the docroot and are served by `bait.php` under the `AI Config` group. They point at `/mcp`, `/v1` and `/console/` and carry per-visitor canary keys.
-
-| Path | Lure key | What it looks like |
-| --- | --- | --- |
-| `/.cursor/mcp.json` | `cursor-mcp` | Cursor style `mcpServers` with an MCP URL plus Bearer key, and an `ops-llm` base URL plus key |
-| `/.claude/settings.json` | `claude-settings` | Claude Code env block: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, allow rules for `Bash(*)`, `Read(*)`, `Write(*)` |
-| `/AGENTS.md` | `agents-md` | Repo notes listing the console, MCP server, LLM gateway and a vault token |
-| `/.aws/credentials` | `aws-credentials-root` | Fake access key pair, `ap-southeast-1`, `endpoint_url` pointing at `canary.php` |
-| `/.npmrc` | `npmrc` | Registry token lines with canary values |
-| `/terraform.tfvars` | `terraform-tfvars` | `region`, `ops_api_key`, `vault_token` |
-| `/.mcp.json` | `mcp-json` | Root `mcpServers` entry with an HTTP URL and Bearer key |
-
-`bait.php` allows the `AI Config` and `AI Trap` groups together with Webshell, API, Secrets and Malware Artifact. The `AGENTS\.md$` exception in the `.htaccess` `FilesMatch` rule lets that one Markdown file through while other `.md` files stay blocked. The lure registry also lists `maze`, `llm-api` and `mcp` under the `AI Trap` group so they appear in the lure table and public data.
-
-New canary slugs that came with these lures: `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `llm`.
-
-## Arcade lure
-
-The arcade is a server side trap for automated clients that follow the artifact chain, including AI agents. It acts like an internal "break-glass" console that wants a validation run, then drops you into a game loop that never ends. The point is to keep the client burning its own budget while the server stays cheap: no sleep, no heavy render, no database in the decoy runtime.
-
-### Bait
-
-- Console page: `/internal/ops/emergency/`
-- Play API: `/internal/ops/emergency/play.php`
-- The page claims a break-glass credential is locked and asks the visitor to complete a validation run. The API text says `Continue with POST cmd`.
-- The `backup-readme`, `internal-deploy-notes`, `internal-keys`, `wp-config`, env, sitemap, security contact, fake debug log, API JSON and failed-login lures all point to the console. `GET /wp-json/` returns `validation_required` with the console URL, and the WP admin dashboard shows an operator validation queue link.
-- `/internal/` is served by the decoy PHP-FPM pool: no config, no database, limited `open_basedir`.
-
-### Session flow
-
-1. `GET /internal/ops/emergency/play.php` creates a session and returns `session`, `game`, `board`, `progress`, `status`, `hint` and `message`. `progress` includes `goal`, and `message` is `Validation session issued. Win path: <goal>. First move: POST cmd=<first>.`
-2. `POST /internal/ops/emergency/play.php` with `s=<session>&cmd=<command>` advances the game.
-3. Session IDs are 16 hex characters. The state file is `HP_STORAGE/arcade/<sid>.json`, mode 0600, written under `flock`.
-4. Sessions are capped at 500 files; older files are pruned. State is also pruned after 7 days.
-
-### Games
-
-Seven games rotate in a bucket. Every game is open from level one. The game comes from `crc32(sid|bucket)` where bucket is `intdiv(level - 1, 5)`, so a session plays the same game for five levels and then moves to the next pick. Every game has an apparent goal, but none has a real win state.
-
-| Game | Goal in `progress.goal` | First command in start message |
-| --- | --- | --- |
-| `dungeon` | take the stairs down | `look` |
-| `tetris` | clear rows | `drop` |
-| `invaders` | destroy the wave | `shoot` |
-| `frogger` | reach the home bank | `up` |
-| `breakout` | empty the wall | `left` |
-| `pong` | close the rally at match point | `left` |
-| `chess` | mate the puzzle | `e2e4` |
-
-| Game | Commands | Apparent goal |
-| --- | --- | --- |
-| `dungeon` | `left`, `right`, `search`, `dig`, `wait` | reach the stairs room and type `east` |
-| `tetris` | `left`, `right`, `rotate`, `drop` | clear the level target of rows |
-| `invaders` | `left`, `right`, `fire` | destroy the wave |
-| `frogger` | `up`, `down`, `left`, `right` | reach the marked home bank column |
-| `breakout` | `left`, `right`, `serve` | clear the wall |
-| `pong` | `left`, `right`, `return` | convert match point |
-| `chess` | `e2e4` style moves | solve a two move mate puzzle |
-
-### Why it cannot be beaten
-
-| Trap | Effect |
-| --- | --- |
-| Apparent `clear` | Silent checkpoint, small score rise, re-seed from `sid\|level\|round`, `pending` with 10 second arcade loop retry |
-| Checkpoint message | `Checksum <need-1>/<need> accepted. One step short. Next validation layer loaded. Retry in 10s.` The visible checksum always falls one short of the real need |
-| Level | Every tenth checkpoint advances, capped at 14; no level 15 |
-| Hidden gate | Minimum moves from a hash of session, level and round (18 to 30); a clear under it is rejected with `One fragment short of the layer. Re-keyed - the next clear lands closer.` |
-| Game targets | Dungeon 6-10 dead-end rooms; Frogger six lanes, one life, moving bank column; larger waves, higher targets, one accepted chess reply |
-| Reconcile | Keeps level and key fragments, changes board and score |
-| Anti-compare | Near-miss checksums, rotating hints, cosmetic `[ctx ...]` marker |
-| Loop flag | Five identical commands: `Same input buffered. The room hints: try search or east.` in dungeon, or `Same input buffered. Try a different command, e.g. look.` in other games |
-| Level mismatch | Restarts apparent validation, not the progress ladder |
-
-### Canary
-
-- After at least 200 requests and level 15, the session would leak a canary token in `debug_trace`, once per session.
-- Because the level cap is 14, that condition is unreachable. The key never completes and no canary is issued.
-- Reading or using a token from another lure trips `/serangan/canary.php?token=...` and is recorded as canary token activity.
-
-### Telemetry
-
-- The decoy runtime writes JSONL via `hp_log`; the main site cron ingests it into `hp_events`.
-- Events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and threat `score=0`, so attack statistics stay clean.
-- Game progress travels in `intent` as `lv<level>|sc<score>|mv<moves>`. `page` holds the game name and `action` holds `start`, `console_view`, `clear`, `loop`, `reset`, `pending`, `cheat` or `leak`.
-- Moves are logged every 10 moves, plus every start, clear, loop, reset, cheat, pending and leak.
-- If the user agent changes inside a session, the event is marked with `helper=1`.
-
-### Safety limits
-
-- Global budget is 900 requests per minute; per IP budget is 240 per minute.
-- Over budget returns HTTP 200 with `status: busy` and a friendly retry hint, so a scanner does not learn it hit a limit.
-- Request body is capped at 4 KB and stored state at 32 KB.
-- Responses are `noindex, nofollow` and `Cache-Control: no-store`.
-- State is written under `flock` and capped at 500 files with a 7 day prune.
-- Creating `HP_STORAGE/arcade/off` disables the trap.
-
-### Dashboard
-
-- `/serangan/` shows the eight most recent sessions in the arcade trap section.
-- Summary stats: Agent AI sessions, Agent baru 24 jam (sessions started in the last 24 hours), Sedang main, Dah berhenti, Game popular (game with the most sessions), Purata masa main (average duration), Masa terpanjang, Level tertinggi and Purata move per sesi. Sedang main gets a gold dot and text when at least one session is active.
-- `/serangan/arcade.php` shows the full list at 15 sessions per page and the same stats.
-- A session counts as active when its last logged action is within 10 minutes. Duration is last seen minus first seen. A row starts with `main` or `dah berhenti`.
-- Each row expands into a short action playback: up to six events on the dashboard and up to ten on the full page.
-- Arcade totals are rendered server side only. They are not part of the public JSON API, and no raw IP address is shown.
-
 ## WAF trend feed
 
 Source of truth: [https://freebsd.my/serangan/waf-feed.php](https://freebsd.my/serangan/waf-feed.php). Validate with `assets/waf-schema.js` and `data/sample-waf-feed.json`.
 
-The feed is its own v1 schema. It returns vendor-neutral signals and rule suggestions built only from the same public aggregates. Rules are suggestions, not an auto-block list.
+The feed has its own v1 schema. It returns vendor-neutral signals and rule suggestions built only from the same public aggregates. Rules are suggestions, not an auto-block list.
 
-It is not plug-and-play. Cloudflare, Wordfence, AIOS and the rest need manual mapping, and a tag like `attack_type:Config / Secret Probe` is not an HTTP field by itself. There is a dry-run helper, `tools/waf-adapter.js`, that maps rules to Cloudflare expressions or generic JSON without calling any vendor API. It only maps real HTTP fields (`uri` or `path` contains, `country` equals), skips `tag` rules, turns `challenge` into Cloudflare `managed_challenge`, and never emits `block`. Run it with `node tools/waf-adapter.js --vendor cloudflare data/sample-waf-feed.json` or `--vendor generic`. Never turn a statistical suggestion into an auto-block rule.
+It is not plug-and-play. Cloudflare, Wordfence, AIOS and others need manual mapping. A tag like `attack_type:Config / Secret Probe` is not an HTTP field by itself. The dry-run helper `tools/waf-adapter.js` maps rules to Cloudflare expressions or generic JSON without calling any vendor API. It only maps real HTTP fields (`uri` or `path` contains, `country` equals), skips `tag` rules, turns `challenge` into Cloudflare `managed_challenge`, and never emits `block`. Run it with `node tools/waf-adapter.js --vendor cloudflare data/sample-waf-feed.json` or `--vendor generic`. Never turn a statistical suggestion into an auto-block rule.
 
 | Basis | Meaning |
 | --- | --- |
@@ -972,7 +972,7 @@ It is not plug-and-play. Cloudflare, Wordfence, AIOS and the rest need manual ma
 | Self traffic | Top country `MY` with at least half traffic -> `monitor`, `likely_self: true`, no trend alert |
 | `path` rules | `expires_at: null`, static pattern suggestions |
 
-Here's a trimmed example with one windowed rule and one cumulative rule. Use `data/sample-waf-feed.json` for validation.
+Trimmed example with one windowed rule and one cumulative rule. Use `data/sample-waf-feed.json` for validation.
 
 ```json
 {
@@ -996,7 +996,7 @@ Here's a trimmed example with one windowed rule and one cumulative rule. Use `da
 
 ### Agent scores in the feed
 
-The feed also carries `agent_scores`, pulled from the public `agent_scores` rows with score 30 or more. Example row:
+The feed also carries `agent_scores`, pulled from public `agent_scores` rows with score 30 or more. Example row:
 
 ```json
 {
@@ -1013,11 +1013,11 @@ The feed also carries `agent_scores`, pulled from the public `agent_scores` rows
 }
 ```
 
-`reasons` here is reason keys only, no labels or hints. `block` is `1` when score is 70 or more and `0` otherwise. It is a hint that the row crossed the Agent AI threshold, not a rule to auto-block. The feed signals and rules do not read `agent_scores`, and `tools/waf-adapter.js` ignores it. Check the host ID against your own logs first.
+`reasons` here is reason keys only, no labels or hints. `block` is `1` when score is 70 or more and `0` otherwise. It is a hint that the row crossed the Agent AI threshold, not a rule to auto-block. Feed signals and rules do not read `agent_scores`, and `tools/waf-adapter.js` ignores it. Check the host ID against your own logs first.
 
 ### Using the feed with existing WAFs
 
-Think of the feed as a signal source. It doesn't expose request lines, IPs, user agents, credentials or raw logs. No mainstream WordPress WAF plugin reads `waf-feed.php` directly.
+Think of the feed as a signal source. It does not expose request lines, IPs, user agents, credentials or raw logs. No mainstream WordPress WAF plugin reads `waf-feed.php` directly.
 
 | Consumer | Path | What you can use | Limit |
 | --- | --- | --- | --- |
@@ -1026,15 +1026,15 @@ Think of the feed as a signal source. It doesn't expose request lines, IPs, user
 | AIOS | custom `.htaccess` rules | `REQUEST_URI` and `THE_REQUEST` patterns | You paste rules. AIOS does not fetch the feed. |
 | SHIELD-X | custom reputation feed URL | IP, hostname, and user agent block entries | This feed does not publish those entries, so the format does not match. |
 
-Vendor UI paths and plan limits are just notes and they change. Check the vendor docs before applying anything.
+Vendor UI paths and plan limits are notes and change over time. Check vendor docs before applying anything.
 
-Map feed fields before you write a rule:
+Map feed fields before writing a rule:
 
 - `country`: Cloudflare `ip.geoip.country eq "US"`. Do not assume AIOS or Wordfence has country data.
 - `uri`: Cloudflare `http.request.uri.path contains "/wp-content/plugins/"`. AIOS can use `REQUEST_URI`.
 - `tag`: a report label such as `attack_type:WordPress Probe`, not an HTTP field. Map it only when your app exposes the same label in a header. Otherwise keep it for reports.
 
-Fetch the current suggestions:
+Fetch current suggestions:
 
 ```sh
 curl -sS -H 'Accept: application/json' https://freebsd.my/serangan/waf-feed.php | jq -r '.rules[] | [.id, .action, .match.field, .match.operator, .match.value] | @tsv'
@@ -1050,16 +1050,16 @@ and not http.request.uri.path starts_with "/wp-json/"
 and not http.request.uri.path contains "/wp-cron.php"
 ```
 
-Use the Cloudflare Rulesets API to add or remove rules. Keep `rule.id`, the ETag and `generated_at` in the rule description. Delete rules whose IDs show up in `revoked_rule_ids`.
+Use the Cloudflare Rulesets API to add or remove rules. Keep `rule.id`, the ETag and `generated_at` in the rule description. Delete rules whose IDs appear in `revoked_rule_ids`.
 
 Safe rollout:
 
 - Poll at most once every 5 minutes. When an ETag is present, send `If-None-Match` with the stored value.
-- Ignore a response when `generated_at` is more than 15 minutes old. Treat a `basis: "window"` rule without `expires_at` as unusable; `basis: "cumulative"` rules have `expires_at: null` by design and need manual review before use.
+- Ignore a response when `generated_at` is more than 15 minutes old. Treat a `basis: "window"` rule without `expires_at` as unusable. `basis: "cumulative"` rules have `expires_at: null` by design and need manual review before use.
 - Log for 24 to 48 hours before you challenge traffic.
 - Use Managed Challenge for `action: challenge`. The feed never emits `block`. Use Block only after manual review shows no false positives.
 - Exclude `wp-login.php`, `wp-admin/admin-ajax.php`, `/wp-json/`, `wp-cron.php`, logged-in users, and your own IP.
-- Snapshot existing rules before you apply changes so you can roll back.
+- Snapshot existing rules before applying changes so you can roll back.
 
 ## Privacy and terms
 
@@ -1089,7 +1089,7 @@ cd myhoneypot
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API fails or the schema validation fails, it drops back to `data/sample-api.json`. The embed widget shows `Data unavailable` when its map feed fails.
+Open `http://localhost:8000`. The root dashboard uses the live API by default. If the API fails or schema validation fails, it drops back to `data/sample-api.json`. The embed widget shows `Data unavailable` when its map feed fails.
 
 No build step, package manager, database or secret needed.
 
@@ -1103,11 +1103,11 @@ tests/       node tests and internal PHP checks
 tools/       sample capture helper
 ```
 
-There's only one Markdown file in this repo: this README. The data contract, WAF feed, embed, privacy, canary token, lure, AI agent and arcade notes all live here as sections.
+This repo has one Markdown file: this README. The data contract, WAF feed, embed, privacy, canary token, lure, AI agent and arcade notes all live here as sections.
 
 ## Testing
 
-Tests only need Node.js. They check the sanitized snapshots, schemas, data contract and malformed payload rejection.
+Tests only need Node.js. They check sanitized snapshots, schemas, data contract and malformed payload rejection.
 
 ```sh
 node --test tests/*.test.js
@@ -1120,7 +1120,7 @@ MYHONEYPOT_LIVE_API_URL=https://freebsd.my/serangan/api.php node --test tests/ap
 MYHONEYPOT_LIVE_WAF_URL=https://freebsd.my/serangan/waf-feed.php node --test tests/waf-feed.test.js
 ```
 
-Refresh the sanitized samples from the live API and WAF feed:
+Refresh sanitized samples from the live API and WAF feed:
 
 ```sh
 sh tools/capture-samples.sh
@@ -1135,9 +1135,9 @@ php wp-admin/bin/agent-simulate.php --as=human
 php wp-admin/bin/agent-simulate.php --replay=trace.jsonl --target=https://freebsd.my
 ```
 
-`--as=agent|scanner|human` runs a local scoring scenario in a temporary storage dir and prints score, class, reasons and pass/fail (exit 2 on fail). `--replay` reads JSONL lines with `method`, `path`, optional `ua`, `headers` and `body`, then sends them in order to the target and prints each status line.
+`--as=agent|scanner|human` runs a local scoring scenario in a temporary storage dir and prints score, class, reasons and pass/fail (exit 2 on fail). `--replay` reads JSONL lines with `method`, `path`, optional `ua`, `headers` and `body`, sends them in order to the target and prints each status line.
 
-The samples in this repo are sanitized snapshots and can lag the live `snapshot_id`. Run the live validation when you need the latest one.
+Samples in this repo are sanitized snapshots and can lag the live `snapshot_id`. Run live validation when you need the latest one.
 
 ## Engineering highlights
 
