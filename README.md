@@ -464,7 +464,7 @@ Cron (`hp_cron_agent_scores()`) reads the agent dir from `HP_STORAGE` and from t
 
 ### Token burn
 
-Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)`. The row modal shows the visitor numbers.
+Maze and LLM/MCP responses add `floor(bytes / 4)` to the visitor `tokens` counter. This is a rough token guess, not real provider billing. Each public row carries `cost_usd`, computed as `tokens / 1,000,000 * 5.0` (5 USD per 1M input tokens, the same default as agent-tarpit). The dashboard shows the sum as `Anggaran Pembaziran Token AI` and `Anggaran Pembaziran Kos AI (USD)`. The row modal shows the visitor numbers.
 
 When another visitor reuses a canary token, the issued visitor state records `canary_used_in` (seconds since that visitor was last seen). The public row exposes it, and the modal shows it as `Masa sampai guna`.
 
@@ -472,7 +472,7 @@ When another visitor reuses a canary token, the issued visitor state records `ca
 
 The `Skor Agent AI` card on `/serangan/` is marked `Semua masa` and shows all-time totals from all visitor states:
 
-- A donut gauge for the Pra-agent vs Agent AI ratio, plus KPI tiles for Pra-agent, Agent AI, `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)`. Numbers count up on first view and a thin ratio bar sits below.
+- A donut gauge for the Pra-agent vs Agent AI ratio, plus KPI tiles for Pra-agent, Agent AI, `Anggaran Pembaziran Token AI` and `Anggaran Pembaziran Kos AI (USD)`. Numbers count up on first view and a thin ratio bar sits below.
 - Every visitor with score 7 or more, all time, no 14 day cutoff and no row cap. Rows sit in a scroll panel with a sticky header. Each row has rank, host ID, country, level tag, up to three reason chips, request count, relative last active time, a gradient score bar and the score on the right. Hover a reason for the full sentence.
 - A search box (host, country, reason), a sort selector (score, recent, tokens) and the level filter for Semua, Pra-agent and Agent AI, with a visible match count and empty message.
 - Staggered entry animations for tiles, donut, rows and bars, all disabled under `prefers-reduced-motion`.
@@ -1165,7 +1165,7 @@ This project demonstrates:
 - Compute `agent_totals` (candidate, likely_ai, tokens, cost_usd, total) in cron across all kept states and expose it in the public API.
 - Remove the 14 day cutoff, the 50 row cache cap and the 20 row public whitelist cap from `agent_scores`. The API and dashboard now list every score 7+ visitor all time.
 - Redesign the `Skor Agent AI` card: `Semua masa` badge, donut ratio gauge, KPI tiles with count-up animation, ratio bar, search box, sort selector (score, recent, tokens), sticky list header, rank, reason chips, gradient score bars, staggered entry animations and match count/empty state.
-- Rename labels to `Anggaran Token AI yang dibazirkan` and `Anggaran Kos Token AI (USD)` in the card and modal.
+- Rename labels to `Anggaran Pembaziran Token AI` and `Anggaran Pembaziran Kos AI (USD)` in the card and modal.
 - Replace `assets/malaysia-map.svg` with Natural Earth outlines for full Malaysia and faint neighbour context. Adjust layout so the summary panel does not cover Borneo, move the KL ping to match, add `Semenanjung`/`Sabah`/`Sarawak` labels, remove the `MY / SERVER` text label, add marker tooltip and hover scale, smooth fade, and preload the Malaysia map on hover/focus.
 
 ### [0.9.6] - 26/12/2026
