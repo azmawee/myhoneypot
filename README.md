@@ -1162,6 +1162,12 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.16] - 27/12/2026
+
+- Smooth map zoom: wheel, double-click and marker/state jumps animate with easing to the target view instead of stepping; wheel zoom is continuous; zooming out fully animates back to the world map; animations are skipped when `prefers-reduced-motion` is active.
+- Map labels no longer use a thick black outline (which scaled into black bars at high zoom); labels are plain text on transparent background.
+- Labels are decluttered: higher-priority labels take the default spot and colliding labels shift to alternate offsets, with a short leader line when placed further away.
+
 ### [0.9.15] - 27/12/2026
 
 - Unified zoom map: the text buttons (`Malaysia dan sekitar`, `Zoom Selangor`, `Kembali ke Malaysia`) are removed. Mouse wheel, double-click or pinch zoom in on the world map to open the Malaysia view; keep zooming to reach city level; zoom out past the minimum to return to the world. Drag pans at every level. A single arrow button (`←`) returns to the world.
