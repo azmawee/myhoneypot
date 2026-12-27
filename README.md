@@ -1162,6 +1162,10 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.19] - 27/12/2026
+
+- World map: every attacking country node gets a short 2-letter country label in neutral light text, placed with the same greedy declutter offsets and leader lines as the Malaysia view; the server marker keeps its own `MY` label.
+
 ### [0.9.18] - 27/12/2026
 
 - Map bleed area outside the map container is dimmed with translucent dark rectangles so the zoomed map stays visible as a full-screen background without overpowering the dashboard, while the map inside its container keeps normal colours.
