@@ -1162,6 +1162,11 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.17] - 27/12/2026
+
+- Staged map zoom: opening the Malaysia map (world click, wheel, double-click, pinch or deep link) always starts at the full Malaysia view. Zooming in once opens the full Selangor view; zooming out returns to full Malaysia, and zooming out again returns to the world map.
+- Inside the Selangor view, zooming in zooms freely around the pointer; city dots and labels around the server appear only after zooming further in; zooming out snaps back to the full Selangor view first.
+
 ### [0.9.16] - 27/12/2026
 
 - Smooth map zoom: wheel, double-click and marker/state jumps animate with easing to the target view instead of stepping; wheel zoom is continuous; zooming out fully animates back to the world map; animations are skipped when `prefers-reduced-motion` is active.
