@@ -1162,6 +1162,10 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.18] - 27/12/2026
+
+- Map bleed area outside the map container is dimmed with translucent dark rectangles so the zoomed map stays visible as a full-screen background without overpowering the dashboard, while the map inside its container keeps normal colours.
+
 ### [0.9.17] - 27/12/2026
 
 - Staged map zoom: opening the Malaysia map (world click, wheel, double-click, pinch or deep link) always starts at the full Malaysia view. Zooming in once opens the full Selangor view; zooming out returns to full Malaysia, and zooming out again returns to the world map.
