@@ -1162,6 +1162,10 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.20] - 27/12/2026
+
+- Map labels (world country codes and Malaysia state/city labels) are now placed clear of dots and lines as well as other labels. When the nearby spots are blocked the label moves further out and a thin leader line connects it back to its dot.
+
 ### [0.9.19] - 27/12/2026
 
 - World map: every attacking country node gets a short 2-letter country label in neutral light text, placed with the same greedy declutter offsets and leader lines as the Malaysia view; the server marker keeps its own `MY` label.
