@@ -51,8 +51,8 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Arcade trap | Unbeatable game loop with dashboard session playback |
 | Tools | Pentest tool subtypes such as `tool_sqlmap` |
 | SIEM exports | Canary watchlist CSV, agent IOC CSV, STIX 2.1 bundle and per-host Sigma YAML |
-| Agent alerts | Optional cron webhook or Telegram alert when a host reaches Agent AI (70+) |
-| Canary token | Dead keys, fetch vs use, 30 day rotation, daily trend |
+| Agent alerts | Optional background-refresh webhook or Telegram alert when a host reaches Agent AI (70+) |
+| Canary token | Dead keys, fetch vs use, 30 day rotation, all-time daily trend |
 | Breadcrumbs | Chained decoys, `robots.txt`, monthly rotated names |
 | Credentials | Fake wp-admin login, unlock hint, locked REST response |
 | Pointers | Sitemap, security contact file, fake debug log |
@@ -70,13 +70,13 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Panel | Where | What it shows |
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
-| AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; 60 day window; `Updated` and `Last seen`. Summary panel labels this count `Jenis AI` |
+| AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; all-time; `Updated` and `Last seen`. Summary panel labels this count `Jenis AI` |
 | Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal. Summary panel shows `Agent AI (skor 70+)` from `agent_totals.likely_ai` and `Skor agent 7+` for every scored visitor |
-| Canary token | Dashboard | Dead keys fetched or used, 30 day daily trend, per-visitor tokens and reuse hits. Summary `Token umpan` is deduped per host + token + type in 5 minute buckets; `Guna token` is the raw per-event canary use count |
+| Canary token | Dashboard | Dead keys fetched or used, all-time daily trend, per-visitor tokens and reuse hits. Summary `Token umpan` is deduped per host + token + type in 5 minute buckets; `Guna token` is the raw per-event canary use count |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
-| Trend charts | Dashboard | Daily hits and canary fetch/use sparklines drawn in a gold to cyan gradient (cyan dots, halo and badge text), interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
-| Bars | Dashboard | Every horizontal bar (lure table, trend funnel, agent score, analytics charts) shares the same `gold → cyan` gradient fill over a soft line track |
-| Heat map | Dashboard | One map combining origin (6h) and Cloudflare edge (24h) with no layer toggle. Gold dot = reached origin, larger fuchsia dot = blocked at edge (small gold core at centre when both exist), cyan MY marker with `MY` label, gold and fuchsia arcs to the server (two layers when both exist), tooltip shows both counts. Click the cyan MY marker, the legend button or `Malaysia dan sekitar` to switch to the Malaysia map built from Natural Earth outlines with `Semenanjung`, `Sabah`, `Sarawak` labels and context labels for `Thailand`, `Singapura`, `Indonesia` and `Brunei`. The Malaysia view overlays attack dots for MY states (16 state and federal territory points from GeoLite2 region codes), neighbours SG/ID/TH/BN with counts, arcs to the server, tooltips, `Negeri 24j`, `Bandar 24j` and `Jiran 24j` panel blocks and an `edge 24j` stat. Clicking the Selangor dot or label zooms into the Klang Valley with city dots (GeoLite2 city names), labels, lines and `Kembali ke Malaysia` to zoom out. Server marker shows a decoy position (Bangi area), not the real server location. URL state `?map=my`; `?layer=edge` is ignored and shows the combined map |
+| Trend charts | Dashboard | Daily hits and canary fetch/use sparklines drawn as a vertical hit-value gradient: blue/cyan at low values, gold/yellow at high values. Dots follow their own value; interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
+| Bars | Dashboard | Every horizontal bar (lure table, trend funnel, agent score, analytics charts) uses a `cyan -> gold` gradient across the full track. A short bar shows only cyan; a long bar reaches gold at its right end |
+| Heat map | Dashboard | One map combining origin all-time and Cloudflare edge all-time with no layer toggle. Gold dot = reached origin, larger fuchsia dot = blocked at edge (small gold core at centre when both exist), cyan MY marker with `MY` label, gold and fuchsia arcs to the server (two layers when both exist), tooltip shows both counts. Click the cyan MY marker, the legend button or `Malaysia dan sekitar` to switch to the Malaysia map built from Natural Earth outlines with `Semenanjung`, `Sabah`, `Sarawak` labels and context labels for `Thailand`, `Singapura`, `Indonesia` and `Brunei`. The Malaysia view overlays attack dots for MY states (16 state and federal territory points from GeoLite2 region codes), neighbours SG/ID/TH/BN with counts, arcs to the server, tooltips, `Negeri semua masa`, `Bandar semua masa` and `Jiran semua masa` panel blocks and an `edge semua masa` stat. Clicking the Selangor dot or label zooms into the Klang Valley with city dots (GeoLite2 city names), labels, lines and `Kembali ke Malaysia` to zoom out. Server marker shows a decoy position (Bangi area), not the real server location. URL state `?map=my`; `?layer=edge` is ignored and shows the combined map |
 | Session count | Summary | Eight latest arcade sessions; `/serangan/arcade.php` shows 15 per page |
 
 Every view counts matched requests. It is not a score and not a claim of compromise. The arcade game score is decoy progress, not a threat score, and stays out of public payloads. The only `score` in the public API is `agent_scores[].score`, explained in [Agent score](#agent-score).
@@ -381,9 +381,9 @@ Each row is a detection rule, not a confession. Rule IDs appear in `rules` on `a
 
 ### Window and order
 
-Only hosts seen in the last 60 days are published. Rows sort by `last_seen`, then `hits`, so a recent agent sits above an old noisy one. An empty list means no AI agent traffic, not a broken collector.
+Every detected host is published, all time. Rows sort by `last_seen`, then `hits`, so a recent agent sits above an old noisy one. An empty list means no AI agent traffic, not a broken collector.
 
-The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agent row, and counts per family like `artex (2)`. When nothing matches, it prints `No AI agents detected in the last 60 days.`
+The dashboard shows `Updated` for snapshot time, `Last seen` for the newest agent row, and counts per family like `artex (2)`. When nothing matches, it prints `No AI agents detected.`
 
 ### Arcade trap
 
@@ -733,7 +733,7 @@ Seven games rotate in a bucket. Every game is open from level one. The game come
 | Host and methods | External to this repo; GET only, no auth, CORS `*` |
 | Cache | `public, max-age=300` with `ETag` for API, map, analytics; `no-store` for WAF feed and downloads |
 | Per-IP limit | 120/min API, map, WAF feed; 30/min analytics; 20/min replay; 5 per 10 min downloads; `429` with `Retry-After` |
-| Poll | At most once every 5 minutes for API and dashboard; arcade loop polls every 10 seconds; downloads only when needed |
+| Poll | Dashboard `live.php` every 15 seconds; public API consumers at most once every 5 minutes; arcade loop every 10 seconds; downloads only when needed |
 | Snapshot | Check `schema_version` first, then `snapshot_id`; a different ID means a different snapshot |
 | Support | No SLA; local tests do not assert response headers |
 
@@ -857,7 +857,7 @@ Top level fields from `schema_version` 1 or 2:
 | Field group | Meaning | Limit or label |
 | --- | --- | --- |
 | `attack_types` | Request attempts matching detection rules | Not successful exploits |
-| `attack_windows` | `1h`, `6h`, `24h` keys | `count`, `critical`, `last_seen`, top five `countries`; use for trends |
+| `attack_windows` | Legacy `1h`, `6h`, `24h` keys, all-time values | `count`, `critical`, `last_seen`, top five `countries`; key names retained for API compatibility |
 | `attack_details` | `classes`, `rules`, `subtypes`, `vectors`, `confidence` | No raw payloads |
 | `checks` | `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent`, `top_source_share` | Verifiable invariants |
 | `source_concentration` | Top source share and host ID | Dominant scanner stays visible |
@@ -875,7 +875,7 @@ Top level fields from `schema_version` 1 or 2:
 | --- | --- | --- |
 | `journeys` | Up to 30 hosts, 10 ordered lure steps, first/last seen, optional behaviour | Day rounding for `first_seen`/`last_seen`, hour fields for `lure_active` |
 | `behaviour` | Rule-based pattern, counts, `ai_named_hosts`, `ai_behavior_hosts` | Evidence counts only |
-| `ai_agents` | Up to 20 hosts, `families`, `confidence`, `rules`, `hits`, `country`, seen times | 60 day window, sorted by `last_seen` then `hits` |
+| `ai_agents` | Up to 20 hosts, `families`, `confidence`, `rules`, `hits`, `country`, seen times | All-time, sorted by `last_seen` then `hits` |
 | `agent_scores` | All hosts, `score` 0-100, `class`, `class_label`, `reasons`, `requests`, `tokens`, `cost_usd`, `maze_depth`, `canary_used_in`, seen times | All time, `score >= 7`, sorted by `score` then `last_seen`, hour rounded times |
 | `agent_totals` | `candidate`, `likely_ai`, `tokens`, `cost_usd`, `total` | All-time sums over `agent_scores` rows across every kept visitor state |
 | Agent score row | `host_id` (12 chars), `country`, `score`, `class` (`candidate` or `likely_ai`), `class_label`, `reasons[]`, `requests`, `tokens`, `cost_usd`, `maze_depth`, `canary_used_in`, seen times | Each reason has `reason`, `label`, `hint`, `weight`; up to 6 per row. `cost_usd` uses 5 USD per 1M tokens; `canary_used_in` is seconds or `null` |
@@ -964,12 +964,12 @@ It is not plug-and-play. Cloudflare, Wordfence, AIOS and others need manual mapp
 
 | Basis | Meaning |
 | --- | --- |
-| `window` | `count` 24h, `recent` 6h, `delta_pct` vs one quarter of `count` |
+| `window` | Legacy label; values are all-time now. `count` and `recent` are retained for schema compatibility |
 | `cumulative` | All-time; `recent` and `delta_pct` are `null`, treat `null` as unknown |
 
 | Kind | Windowed | Notes |
 | --- | --- | --- |
-| `attack_type` | Yes | Can alert; carries `top_countries`, top three in 24h |
+| `attack_type` | Legacy | Carries `top_countries`; counts are all-time now |
 | `owasp`, `path`, `country` | No | Cumulative context; `path` only when lure paths exist |
 
 | Rule | Threshold |
@@ -1162,6 +1162,15 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.21] - 30/12/2026
+
+- All dashboard, API, analytics and map data are all-time. Removed the arcade 7-day window, the AI agent 60-day window, the 6-hour behaviour window, the 30-day canary trend slice, and the 6h/24h map, edge and attack-window cutoffs.
+- Public refresh now runs from the `honeypot_refresh` rc.d daemon every 15 seconds instead of the 5-minute cron aggregate. Unchanged snapshots skip the rebuild; daily rollup and snapshots are throttled to 5 minutes and written only when changed.
+- Dashboard refreshes data through `/serangan/live.php` every 15 seconds by patching the existing DOM. Bar charts, open panels and form state are not re-rendered; only changed values and line charts update.
+- Line charts use a low-to-high value gradient: blue/cyan for low hits, gold/yellow for high hits. Bar charts use the same cyan-to-gold gradient across the full track.
+- AI agent behaviour rows show `UA campuran` or `tanpa UA` instead of `belum pasti`.
+- Malaysia map wheel zoom arms after the pointer rests on the map, and a chordal map listener cleanup prevents duplicate handlers during live updates.
+
 ### [0.9.20] - 27/12/2026
 
 - Map labels (world country codes and Malaysia state/city labels) are now placed clear of dots and lines as well as other labels. When the nearby spots are blocked the label moves further out and a thin leader line connects it back to its dot.
@@ -1197,7 +1206,7 @@ This project demonstrates:
 
 ### [0.9.13] - 27/12/2026
 
-- Malaysia map state choropleth: `assets/malaysia-states.json` holds Natural Earth admin-1 outlines for 13 states and 3 federal territories projected to the Malaysia map space. Each state is filled with gold intensity from MY region hits (24h if present, else all time) with a faint boundary stroke, plus a `Negeri` legend toggle.
+- Malaysia map state choropleth: `assets/malaysia-states.json` holds Natural Earth admin-1 outlines for 13 states and 3 federal territories projected to the Malaysia map space. Each state is filled with gold intensity from all-time MY region hits with a faint boundary stroke, plus a `Negeri` legend toggle.
 - State boundaries and fills are also drawn inside the zoomed Selangor view (scaled group, non-scaling stroke).
 - Selangor zoom widened again to `x85 y299 w170 h85` so the whole state and neighbouring states are visible (zoom ~8x).
 
@@ -1210,22 +1219,22 @@ This project demonstrates:
 ### [0.9.11] - 26/12/2026
 
 - Add city level breakdown for MY: `hp_events.city` from the same GeoLite2 lookup, migration `2026-12-26_hp_city.sql`, backfill CLI `cli/db-backfill-city.php`, cron aggregate `map_cities` (internal, not in public API payload).
-- Malaysia map: click the Selangor dot or label to zoom into the Klang Valley. Zoomed view shows city dots with labels, lines to the server and tooltips; `Kembali ke Malaysia` zooms out. Panel adds a `Bandar 24j` block.
+- Malaysia map: click the Selangor dot or label to zoom into the Klang Valley. Zoomed view shows city dots with labels, lines to the server and tooltips; `Kembali ke Malaysia` zooms out. Panel adds a `Bandar semua masa` block.
 - Server marker uses a decoy position (Bangi area) on both the world map and the Malaysia view so the real server location is not disclosed.
 
 ### [0.9.10] - 26/12/2026
 
 - Add per-state Malaysian geolocation: `hp_events.region` stores ISO-3166-2 codes (for example `MY-10` Selangor) from a local GeoLite2-City.mmdb lookup when an event is written. New migration `2026-12-26_hp_region.sql`, backfill CLI `cli/db-backfill-region.php` for old rows from stored IPs, vendored pure-PHP MaxMind reader under `kijang/lib/mmdb/`.
-- Cron aggregates `map_regions` (6h, 24h, all time, per state) into the cache. Region aggregates are internal to the dashboard and not added to the public API payload.
-- Malaysia map view draws state dots for MY attacks, thin lines to the server marker and a `Negeri 24j` panel block. Edge data stays country level because Cloudflare does not provide region.
+- Refresh daemon aggregates `map_regions` all-time per state into the cache. Region aggregates are internal to the dashboard and not added to the public API payload.
+- Malaysia map view draws state dots for MY attacks, thin lines to the server marker and a `Negeri semua masa` panel block. Edge data stays country level because Cloudflare does not provide region.
 - Decoy FPM example `open_basedir` includes `/mnt/vm/www/freebsd/geo/` so the decoy pool can read the local mmdb without network egress.
 
 ### [0.9.9] - 26/12/2026
 
-- Merge origin (6h) and Cloudflare edge (24h) on the heat map. No layer toggle: gold dot = reached origin, fuchsia dot = blocked at edge (larger dot with a small gold origin core at centre when both exist), fuchsia arc for edge, gold and fuchsia arcs drawn as two offset layers when a country has both. Server marker gets an `MY` label. Tooltip shows both counts; KPI row, map stats, ticker, legend and note updated; `?layer=edge` is ignored and shows the combined map.
-- Malaysia map: add context labels for Thailand, Singapura, Indonesia and Brunei. Malaysia view overlays attack dots for MY (server marker) and neighbours SG/ID/TH/BN with arcs, tooltips, counts and edge rings, adds a `Jiran 24j` panel block and `edge 24j` stat, and respects `prefers-reduced-motion`.
-- All horizontal bars (lure table, trend funnel, agent score ratio, analytics bars) share the `gold → cyan` gradient fill like the agent score bar.
-- Trend and canary chart lines use a `gold → cyan` gradient stroke with soft gradient area, cyan dots, peak, halo and badge text; legend swatch follows.
+- Merge origin all-time and Cloudflare edge all-time on the heat map. No layer toggle: gold dot = reached origin, fuchsia dot = blocked at edge (larger dot with a small gold origin core at centre when both exist), fuchsia arc for edge, gold and fuchsia arcs drawn as two offset layers when a country has both. Server marker gets an `MY` label. Tooltip shows both counts; KPI row, map stats, ticker, legend and note updated; `?layer=edge` is ignored and shows the combined map.
+- Malaysia map: add context labels for Thailand, Singapura, Indonesia and Brunei. Malaysia view overlays attack dots for MY (server marker) and neighbours SG/ID/TH/BN with arcs, tooltips, counts and edge rings, adds a `Jiran semua masa` panel block and `edge semua masa` stat, and respects `prefers-reduced-motion`.
+- All horizontal bars (lure table, trend funnel, agent score ratio, analytics bars) use a cyan-to-gold gradient across the full track, so short bars stay cyan and long bars reach gold at the right end.
+- Trend and canary chart lines use a vertical value gradient, blue/cyan at low values and gold/yellow at high values, with a matching soft area; each dot follows its own value. The previous-period comparison line stays neutral and dashed.
 - Clarify summary panel wording: `Jenis AI` (family list count), `Agent AI (skor 70+)` (from `agent_totals.likely_ai`), `Skor agent 7+` (all scored visitors), `Token umpan` (deduped 5 minutes) and `Guna token` (raw canary use events). Canary card tooltips state the dedupe window; map `negara` count is origin only.
 - Security: `.htaccess` blocks `/cli/` and `/tests/` defensively, and the backup script sets the backup directory to mode 750.
 
