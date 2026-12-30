@@ -70,6 +70,8 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | Panel | Where | What it shows |
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
+| Serangan Network | Dashboard | Passive network sensor (Suricata) alerts, all-time, noise category filtered out; KPI strip, signatures and latest alerts with signature, severity, host ID and country. Hidden when there are no rows |
+| Cubaan Akses | Dashboard | CrowdSec access attempt summary strip (`cubaan`, `scenario`, `ban`, `teratas`) and the latest attempts table in a 10-row scroll box (scenario, host ID, country, events, ban). Hidden when there are no rows. RISIKO codes `X06` `Cubaan akses` and `X07` `Alert network` count both sources |
 | AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; all-time; `Updated` and `Last seen`. Summary panel labels this count `Jenis AI` |
 | Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal. Summary panel shows `Agent AI (skor 70+)` from `agent_totals.likely_ai` and `Skor agent 7+` for every scored visitor |
 | Canary token | Dashboard | Dead keys fetched or used, all-time daily trend, per-visitor tokens and reuse hits. Summary `Token umpan` is deduped per host + token + type in 5 minute buckets; `Guna token` is the raw per-event canary use count |
@@ -1177,6 +1179,13 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.24] - 31/12/2026
+
+- Dashboard adds two side-by-side panels, `Serangan Network` and `Cubaan Akses`, both hidden when there are no rows. The merged network timeline panel is removed.
+- `Serangan Network` shows passive Suricata alerts all-time with the `Generic Protocol Command Decode` noise category filtered from display; `Cubaan Akses` shows CrowdSec summary counts and the latest attempts table in a 10-row scroll box.
+- RISIKO adds `X06` `Cubaan akses` and `X07` `Alert network` to `extra_labels`.
+- Suricata and CrowdSec alerts are ingested into MariaDB all-time and included in `db-backup.php`.
 
 ### [0.9.23] - 30/12/2026
 
