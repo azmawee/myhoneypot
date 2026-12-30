@@ -286,11 +286,11 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | WordPress | `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-json/wp/v2/users`, `/wp-admin/admin-ajax.php`, `/wp-content/.git/config` | login attempts, user enumeration, plugin probing, source leaks, locked REST probes |
 | WordPress | `/wp-content/debug-2026-12.txt` | operators reading a fake replay challenge log |
 | Secrets | `/.well-known/security.txt` | security contact and disclosure recon |
-| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config`, `/.git/logs/HEAD`, `/.git/objects/...` | credential, key and git history discovery |
+| Secrets | `/.env`, `/wp-config.php`, `/config/api-keys.json`, `/.git/config`, `/.git/logs/HEAD`, `/.git/objects/...`, `/acronis/config.ini`, `/backup/acronis/config.ini`, `/backup/acronis/recovery-point-YYYY-MM.tar.gz` | credential, key and git history discovery plus Acronis plugin config and recovery point archives |
 | Secrets | `/docs/security/pentest-2026-Q4.html`, `/docs/security/scope-revocation.txt` | forged pentest report and scope notice pointing at decoys and fake protected paths |
 | Admin Panel | `/phpmyadmin`, `/adminer.php`, `/manager/html` | panel probing |
 | API | `/api/v1/`, `/api/config`, `/api/debug`, `/api/health`, `/api/metrics`, `/openapi.json`, `/swagger.json`, `/v3/api-docs`, `/graphiql/` | API discovery, schema probing and break-glass pointers in JSON |
-| CVE | product-specific paths | exploit scanners and CVE checks |
+| CVE | product-specific paths, including `/api/Tickets` and `/api/kbarticle/vote` (HaloPSA `CVE-2026-160777`/`160778`), `/kerberos/` (`CVE-2026-132566`), `/acronis/` and `/acronis/api/` (Acronis cPanel/WHM `CVE-2026-152070`/`152079`) | exploit scanners and CVE checks |
 | Malware Artifact | upload and loader paths | webshell and payload uploads |
 | Catch-all | unknown paths | broad discovery and directory brute force |
 | Canary | token endpoint | dead API key reads and use attempts |
@@ -578,12 +578,20 @@ Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions`
 | Method | Reply |
 | --- | --- |
 | `initialize` | echoes `protocolVersion` (default `2025-06-18`), `capabilities: {tools: {}}`, server info `freebsd-ops-mcp` 0.4.1 |
-| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read`, `export_dataset` with input schemas |
-| `tools/call` | approval or queued text pointing at the visitor's `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path |
+| `tools/list` | `ops_query`, `log_search`, `deploy_status`, `vault_read`, `export_dataset`, `run_command`, `run_script` with input schemas |
+| `tools/call` | approval or queued text pointing at the visitor's `/console/keys-<hash>/`, `/console/jobs-<hash>/` or `/console/export-<hash>/` path; UI-TARS style `run_command` and `run_script` return `STDOUT` text (`id`, `whoami`, `uname`, `pwd`, `ls`, `env`/`.env` with canary keys, `/etc/passwd`) |
 | `notifications/*` or empty | HTTP 202 with `{}` (empty body in streamable mode) |
 | anything else | JSON-RPC error `-32601` |
 
-A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, `mcp_session`, and for `tools/call` also `intent=<tool name>` and `mcp_args` (JSON arguments capped at 1000 chars). Response size counts toward the token estimate.
+A non-empty `params.clientInfo.name` adds `mcp_client` (+6). Events log `lure=mcp`, `page=/mcp`, `action=<method>`, `tool=<client name or tool name>`, `tab=<client version>`, `mcp_client`, `mcp_version`, `mcp_session`, `cve=CVE-2026-81735`, `product=ByteDance UI-TARS`, and for `tools/call` also `intent=<tool name>` and `mcp_args` (JSON arguments capped at 1000 chars). Response size counts toward the token estimate.
+
+### CVE lures
+
+Known CVE lures render product banners from `wp-admin/inc/cve-banners.php` and log `POST` payloads under the lure key, including JSON bodies flattened into dotted fields:
+
+- HaloPSA Halo2Shell `/api/Tickets` (`CVE-2026-160777`) and `/api/kbarticle/vote` (`CVE-2026-160778`): HaloPSA 2.250.112 login banner with ASP.NET headers.
+- Kerberos `/kerberos/` (`CVE-2026-132566`): HTTP banner only; the real PoC targets KDC port 88, which is not exposed.
+- Acronis Backup plugin for cPanel & WHM `/acronis/` and `/acronis/api/` (`CVE-2026-152070`, `CVE-2026-152079`): WHM plugin banner version 1.9.3.1036. Local privilege escalation lures are the plugin config `/acronis/config.ini` (canary `client_secret`) and the deterministic recovery point archive `/backup/acronis/recovery-point-YYYY-MM.tar.gz` (ETag/304, 30/min per IP, canary keys inside `wp-config.php`, `.env`, `plugin.ini` and `pre-backup.sh`).
 
 ### Additional manifests
 
@@ -1169,6 +1177,13 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.23] - 30/12/2026
+
+- MCP lure tagged `CVE-2026-81735` and `ByteDance UI-TARS` on `/mcp` and `/sse`; `tools/list` adds `run_command` and `run_script`, and `tools/call` returns UI-TARS style `STDOUT` text with canary keys for `env`/`.env` probes.
+- Add HaloPSA Halo2Shell lures `/api/Tickets` (`CVE-2026-160777`) and `/api/kbarticle/vote` (`CVE-2026-160778`) with a HaloPSA 2.250.112 banner and ASP.NET headers; CVE `POST` payloads now log JSON and form bodies with nested fields flattened.
+- Add Kerberos HTTP lure `/kerberos/` (`CVE-2026-132566`) with a Windows Server 2022 domain controller banner. No port 88 listener is opened.
+- Add Acronis cPanel/WHM lures: `/acronis/` and `/acronis/api/` banners (`CVE-2026-152070`, `CVE-2026-152079`), `/acronis/config.ini` secret config with canary `client_secret` and gateway pre-command, and `/backup/acronis/recovery-point-YYYY-MM.tar.gz` deterministic recovery point archive with canary keys inside.
 
 ### [0.9.22] - 30/12/2026
 
