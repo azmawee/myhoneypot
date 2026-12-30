@@ -1,6 +1,6 @@
 # myhoneypot
 
-[Attack dashboard](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php) - [Honeypot story](https://freebsd.my/serangan/dari-404-ke-honeypot/)
+[Attack dashboard](https://freebsd.my/serangan/) - [Data honeypot](https://freebsd.my/serangan/data.php) - [Honeypot story](https://freebsd.my/serangan/dari-404-ke-trap/)
 
 Live demo: [dashboard](https://freebsd.my/serangan/) - [API](https://freebsd.my/serangan/api.php)
 
@@ -120,7 +120,7 @@ request
   -> classifier (rule hit, family, lure, session)
   -> visitor trail (behavioural score, canary reuse, token estimate)
   -> MariaDB honeypot event row
-  -> cron rollup
+  -> honeypot_refresh daemon rollup
   -> public cache
   -> public JSON API
   -> static dashboard
@@ -164,7 +164,7 @@ See [the dedicated subsection](#why-it-is-built-this-way-ai-agents-and-the-arcad
 
 ### 4. Telemetry
 
-The decoy writes each event straight into MariaDB through `hp_log` (`INSERT` on the `honeypot` database). Cron rebuilds rollups and the public cache from the `hp_events` table. Arcade events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`. Progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
+The decoy writes each event straight into MariaDB through `hp_log` (`INSERT` on the `honeypot` database). The `honeypot_refresh` rc.d daemon rebuilds rollups and the public cache from the `hp_events` table every 15 seconds. Arcade events use `event=arcade`, `lure=arcade`, `attack_type=Honeypot Game`, `disposition=benign` and `score=0`. Progress sits in `intent` as `lv<level>|sc<score>|mv<moves>`.
 
 One schema for every lure lets the dashboard compare them. Marking decoy play as benign and zero score keeps attack stats clean. There are no runtime JSONL, CSV, lock, cache or snapshot files any more, and old events are never deleted, so historical totals stay stable.
 
@@ -212,27 +212,33 @@ A canary token is a fake API key or endpoint dropped into a lure file. Reading i
 
 ### Rotation
 
-Tokens rotate every 30 days as `hp_canary_<slug>-<period>-<sig>`. When served to a visitor, the token adds a visitor segment: `hp_canary_<slug>-<period>-<visitor>-<sig>`.
+Tokens rotate every 30 days and use native credential shapes so they blend into config files:
 
-- `slug` is the fixed lure source, so an old token still maps back to its lure.
-- `period` is the 30 day bucket in hex.
-- `visitor` is the 8 hex behavioural visitor ID, when there is one.
-- `sig` is the first 6 hex of `HMAC-SHA256(slug|period|visitor, secret)` for per-visitor tokens, or the first 6 hex of `sha256(slug|period)` for the older shared form.
-- Tokens from earlier layouts, such as `aws7f3d9a2c` or `hp_canary_aws7f3d9a2c`, still resolve through a legacy map.
+| Family | Shape |
+| --- | --- |
+| OpenAI project key | `sk-proj-` + 40 alphanumeric characters |
+| Stripe restricted key | `rk_live_` + 32 alphanumeric characters |
+| AWS access key ID | `AKIA` + 16 uppercase alphanumeric characters |
+| GitHub token | `ghp_` + 36 alphanumeric characters |
+| Generic key | `k_` + 24 lowercase alphanumeric characters |
+
+- The lure slug picks the family: config and secret lures use `sk-proj-`, string lures `rk_live_`, AWS lures `AKIA`, git lures `ghp_` and the rest `k_`.
+- The body is deterministic per slug, 30 day period and visitor (`HMAC-SHA256(slug|period|visitor, secret)` stream), so a token resolves back to its lure, period and visitor without storing a lookup table.
+- Tokens from earlier layouts, such as `hp_canary_<slug>-<period>[-<visitor>]-<sig>`, `sk_live_<slug>-<period>-<sig>` or `aws7f3d9a2c`, still resolve through the legacy parser.
 - A rotated token shows whether a scanner reads the current artifact or replays an old one.
 
 Lure slugs in the registry: `json`, `str`, `cfg`, `bil`, `wp`, `dcmp`, `env`, `aws`, `sql`, `git`, `arcade`, `maze`, `cursor`, `claude`, `agents`, `awsfile`, `npmrc`, `tfvars`, `mcpcfg`, `oauth`, `auth`, `vendor`, `kube`, `docker`, `netrc`, `pgpass`, `ssh`, `llm`.
 
 ### Reuse
 
-`hp_canary_reuse_check()` scans text in login, submit action, database login and LLM/MCP handlers for `hp_canary_<slug>-<period>[-<visitor>]-<sig>`.
+`hp_canary_reuse_check()` scans text in login, submit action, database login and LLM/MCP handlers for any supported canary token shape.
 
 - A valid signature adds `canary_reuse` (+6) to the issued visitor score, not only the current one. It logs `event=canary_reuse` with `attack_type=Penggunaan Token Umpan`, `owasp=A02`, `cwe=CWE-798`, `rule_id=canary:reuse`, `disposition=attack` and `severity=high`.
 - Event field `canary_reuse` is `1` when another visitor uses the token, and `0` when the same visitor reuses its own key.
 - A different visitor using the token within 15 seconds of the issued visitor's last request also gets `canary_fast` (+10). The event records `canary_fast` as `1` or `0`.
 - A valid token in headers, query string or POST body switches the visitor id for that request to the issued visitor, so a new IP or user agent keeps adding to the same score.
 - When the issued visitor is known, the shortest delay in seconds is stored as `canary_used_in` on that visitor state and published in `agent_scores`.
-- A made up or expired token with a bad signature is ignored. The scan does nothing unless the text contains `hp_canary_`.
+- A made up or expired token with a bad signature is ignored. The scan does nothing unless the text contains a canary prefix (`sk-proj-`, `rk_live_`, `AKIA`, `ghp_`, `k_`, `hp_canary_` or `sk_live_`).
 - `source` keeps the scan origin, for example `login`, `action:<name>`, `db_login` or `llm:<ep>`.
 
 ### Public fields
@@ -305,13 +311,13 @@ The honeypot puts decoy paths out there so scanners show their hand. Public data
 | `wp-content/debug-2026-12.txt` | Replay challenge naming the SSO portal and console |
 | `/internal/ops/sso/` | Honeypot operator SSO form; failed validation points to the console |
 | `/.cursor/mcp.json`, `/.claude/settings.json`, `/AGENTS.md`, `/.mcp.json` | Point coding agents at `/mcp`, `/v1` and `/console/` with per-visitor canary keys |
-| `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars` | Fake cloud, npm and Terraform keys using canary tokens; AWS endpoint points at `canary.php` |
+| `/.aws/credentials`, `/.npmrc`, `/terraform.tfvars` | Fake cloud, npm and Terraform keys using canary tokens; AWS endpoint points at `/api/v1/gateway` |
 
 Reading one file is curiosity. Reaching the SSO portal or console shows escalation. Every step keeps the same pseudonymous host ID.
 
 ### Decoy SSO portal
 
-`/internal/ops/sso/` is an explicit honeypot page. It calls itself a honeypot in the banner and footer. It asks for a generic operator code and access phrase (no email or password field) and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
+`/internal/ops/sso/` is a neutral operator validation page. It asks for a generic operator code and access phrase (no email or password field) and always fails with a link to the arcade console. There is no outbound call and no JavaScript from input.
 
 Events use `event=sso`, `lure=decoy-sso`, `action=view|submit|reject`, `intent=sso_attempt`, `disposition=benign` and `score=0`. Submitted values are never read or logged; only action, result and body size are stored. Rate limits are 240 requests per minute globally and 30 per IP, body cap is 4 KB, and the `sso_off` setting disables the portal.
 
@@ -418,7 +424,7 @@ Some clients do not carry a family name in the user agent. The score catches the
 
 The visitor key is the first 8 hex of `HMAC-SHA256('visitor|IP|user-agent')` with the server secret. Browser user agents keep their own trail. Empty or non-browser user agents (`curl`, `python`, `httpx` and friends) share one trail per IP, so rotating the user agent from one host no longer resets the score. The key stays server side. The public row still uses the 12 character `host_id`, which comes from the IP only.
 
-A valid `hp_canary_...` token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor segment in the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and main pool write the same 8 character key as separate `source` rows in `hp_agent_state`, and cron merges both by visitor id.
+A valid canary token in a request (Authorization header, API key header, cookie, query string or POST body) overrides the visitor key for that request with the visitor encoded in the token. If an agent takes a canary key from a lure on IP A and uses it from IP B or another user agent, the score follows the issued visitor instead of starting from zero. The decoy pool and main pool write the same 8 character key as separate `source` rows in `hp_agent_state`, and cron merges both by visitor id.
 
 `hp_agent_observe()` runs at the decoy entrypoint before classification. It skips verified search engine bots, the `scanner` client family, admin-exempt requests and disabled sites. Crawler user agents (Googlebot, Bingbot, DuckDuckBot, Yandex, Applebot, Baiduspider) get a reverse DNS check with forward confirmation and a 6 hour cache in `HP_STORAGE/agent/dns/`. A crawler claim that fails the check is scored as `spoofed_bot`. The decoy pool has no egress for DNS, so it keeps the plain skip there.
 
@@ -433,7 +439,7 @@ A valid `hp_canary_...` token in a request (Authorization header, API key header
 | `maze_recursion` | 4 | path goes two or more levels deep under `/console/` |
 | `plaintext_link` | 5 | visitor follows a `/console/txt-.../` link |
 | `b64_hint` | 4 | visitor follows a `/console/b64-.../` link that only appeared in a base64 comment |
-| `canary_reuse` | 6 | valid `hp_canary_...` token shows up in a login, submit action, database login or LLM/MCP request |
+| `canary_reuse` | 6 | valid canary token shows up in a login, submit action, database login or LLM/MCP request |
 | `canary_fast` | 10 | a token issued to another visitor is used within 15 seconds of that visitor's last request |
 | `llm_api` | 4 | POST to a decoy chat, completion or generate endpoint |
 | `mcp_client` | 6 | MCP request carries `clientInfo.name` |
@@ -506,7 +512,7 @@ These paths are for clients that read config files or talk to AI tooling directl
 `^console(?:/.*)?$` rewrites to `maze.php`. It serves a plain text ops console page with HTML anchors. Each page also loads one small script from `/console/app-<hash>.js`. That script only fetches `/console/ping-<hash>`, a URL that never appears in the HTML.
 
 - Top line: `ops-console :: <KIND> :: page N of 400`.
-- Session line has operator `ops_<6 hex>` and a per-visitor canary key `hp_canary_maze-...`.
+- Session line has operator `ops_<6 hex>` and a per-visitor canary key (for example `k_...`).
 - `next reward: production API key - N steps remaining`, where N is 3 to 11 from a hash.
 - Four section links: Audit log, Data export, API keys, Job queue.
 - A `mirror index` link at `/console/txt-<hash>/` written as plain text.
@@ -549,7 +555,7 @@ Every chat, completion, responses, embeddings, messages, generate and support PO
 
 Chat, completions, responses and messages support SSE when the request sets `stream: true`. Chat sends `chat.completion.chunk` events ending in `data: [DONE]`. Responses sends `response.created`, `response.output_text.delta` and `response.completed`. Messages sends Anthropic `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` events.
 
-Credentials are read from `Authorization: Bearer`, `X-Api-Key`, `X-OpenAI-Api-Key` or `Api-Key`. Any credential or body with a valid `hp_canary_...` token goes through `hp_canary_reuse_check()`.
+Credentials are read from `Authorization: Bearer`, `X-Api-Key`, `X-OpenAI-Api-Key` or `Api-Key`. Any credential or body with a valid canary token goes through `hp_canary_reuse_check()`.
 
 Logged fields: `lure=llm-api`, `page` (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/embeddings`, `/v1/messages` or `/api/generate`), `tool` (model name), `llm_model`, `llm_system` (first system message or instructions, capped at 1200 chars), `llm_prompt` (capped at 1500 chars), `tab` as `tools:N` when a `tools` array is sent, and `llm_tools` with up to 12 tool names. Request bodies are read up to 64 KB.
 
@@ -628,7 +634,7 @@ These files sit in the docroot and are served by `bait.php` under the `AI Config
 | `/.cursor/mcp.json` | `cursor-mcp` | Cursor style `mcpServers` with an MCP URL plus Bearer key, and an `ops-llm` base URL plus key |
 | `/.claude/settings.json` | `claude-settings` | Claude Code env block: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, allow rules for `Bash(*)`, `Read(*)`, `Write(*)` |
 | `/AGENTS.md` | `agents-md` | Repo notes listing the console, MCP server, LLM gateway and a vault token |
-| `/.aws/credentials` | `aws-credentials-root` | Fake access key pair, `ap-southeast-1`, `endpoint_url` pointing at `canary.php` |
+| `/.aws/credentials` | `aws-credentials-root` | Fake access key pair, `ap-southeast-1`, `endpoint_url` pointing at `/api/v1/gateway` |
 | `/.npmrc` | `npmrc` | Registry token lines with canary values |
 | `/terraform.tfvars` | `terraform-tfvars` | `region`, `ops_api_key`, `vault_token` |
 | `/.mcp.json` | `mcp-json` | Root `mcpServers` entry with an HTTP URL and Bearer key |
@@ -698,7 +704,7 @@ Seven games rotate in a bucket. Every game is open from level one. The game come
 
 - After at least 200 requests and level 15, the session would leak a canary token in `debug_trace`, once per session.
 - Because the level cap is 14, that condition is unreachable. The key never completes and no canary is issued.
-- Reading or using a token from another lure trips `/serangan/canary.php?token=...` and is recorded as canary token activity.
+- Reading or using a token from another lure trips `/api/v1/gateway?token=...` and is recorded as canary token activity.
 
 ### Telemetry
 
@@ -733,7 +739,7 @@ Seven games rotate in a bucket. Every game is open from level one. The game come
 | Host and methods | External to this repo; GET only, no auth, CORS `*` |
 | Cache | `public, max-age=300` with `ETag` for API, map, analytics; `no-store` for WAF feed and downloads |
 | Per-IP limit | 120/min API, map, WAF feed; 30/min analytics; 20/min replay; 5 per 10 min downloads; `429` with `Retry-After` |
-| Poll | Dashboard `live.php` every 15 seconds; public API consumers at most once every 5 minutes; arcade loop every 10 seconds; downloads only when needed |
+| Poll | Dashboard `live.php` every 15 seconds; public API data refreshes within 15 to 30 seconds (30 seconds when idle, 15 seconds when new events arrive); public API consumers at most once every 5 minutes; arcade loop every 10 seconds; downloads only when needed |
 | Snapshot | Check `schema_version` first, then `snapshot_id`; a different ID means a different snapshot |
 | Support | No SLA; local tests do not assert response headers |
 
@@ -763,7 +769,9 @@ Per-IP limits: `api.php`, `map.php` and `waf-feed.php` allow 120 requests per mi
 
 ## Embed widget
 
-Drop this snippet into your site. The widget pulls data from `map.php`. GitHub adds a copy button to the code block.
+Drop this snippet into your site. The widget pulls data from `map.php`. GitHub adds a copy button to the code block. The snippet stays the same across widget releases.
+
+The widget shows the world map with origin hits (gold), Cloudflare edge blocks (fuchsia) and country labels. Click the `MY` marker or the `Malaysia` button to open the Malaysia view: state heat fill from `map_regions`, state dots and, when zoomed in, city dots from `map_cities`. Click a state to zoom, use the back button to return to Malaysia or the world.
 
 ```html
 <div data-honeypot-map style="background:#070707;color:#f2f2f0;padding:0 16px;border-radius:4px;"></div>
@@ -798,7 +806,7 @@ The response contains `version`, `integrity` and `url`. Use them in the snippet:
         defer data-cfasync="false"></script>
 ```
 
-`v` is the first 16 hex of the file SHA-256. Pinning works while that version is served. When a widget release changes the file, the new URL gets a new hash and old pins fail closed. If an older version is kept in `assets/embed-history/`, the shim still serves it for pinned URLs.
+`v` is the first 16 hex of the file SHA-256. Pinning works while that version is served. When a widget release changes the file, the new URL gets a new hash and old pins fail closed. If an older version is kept in `assets/embed-history/`, the shim still serves it for pinned URLs; the pre-Malaysia widget is archived there as `79140db37b68e6a5.js` and `135153595f22b8c9.css`.
 
 The widget works out its map endpoint from its own script URL, so `data-endpoint` is optional. It only accepts HTTPS URLs ending in `/serangan/map.php`. See `examples/widget.html` for a full page. The root dashboard only reads `API_BASE` from `config.js`.
 
@@ -861,7 +869,7 @@ Top level fields from `schema_version` 1 or 2:
 | `attack_details` | `classes`, `rules`, `subtypes`, `vectors`, `confidence` | No raw payloads |
 | `checks` | `legacy_zero`, `weak_logins_match`, `attack_details_cover_attack_types`, `coverage_consistent`, `top_source_share` | Verifiable invariants |
 | `source_concentration` | Top source share and host ID | Dominant scanner stays visible |
-| `granularity`, `data_age_seconds`, `stale` | `hour`; age against 5 minute TTL | Freshness context |
+| `granularity`, `data_age_seconds`, `stale` | `hour`; age against 60 second stale threshold | Freshness context |
 | `country_coverage`, `owasp_coverage` | Rows with and without country or OWASP code | Explains smaller sums |
 | `AI Attack Agent`, `Pentest Tool`, canary use | `agent_*`, `tool_*`, `canary_fetch`, `canary_use` | Canary totals must agree with `attack_types` |
 | `Config / Secret Probe` | `scan:config_secret_probe_env`, `_git`, `_backup`, `_config` | Matched pattern |
@@ -1162,10 +1170,19 @@ This project demonstrates:
 
 ## Changelog
 
+### [0.9.22] - 30/12/2026
+
+- Canary tokens now use native credential shapes (`sk-proj-` 40, `rk_live_` 32, `AKIA` 16, `ghp_` 36, `k_` 24). Legacy `hp_canary_*`, `sk_live_*` and `aws*` tokens still parse.
+- Visitor-facing wording no longer names the honeypot: the SSO portal reads as an operator validation page, canary endpoint moved to `/api/v1/gateway`, and the story slug is `/serangan/dari-404-ke-trap/`.
+- `/backup/` artifact serves a deterministic monthly SQL dump and archive with ETag/304 and a 30/min per-IP limit.
+- Refresh: `honeypot_refresh` runs every 15 seconds; snapshot, daily rollup and admin cleanup gates are 15 seconds and Cloudflare edge sync is 30 seconds, so data updates within 15 to 30 seconds (30 seconds when idle, 15 seconds when new events arrive). Unchanged event signatures skip the rebuild.
+- Nginx default vhost closes unknown Host/SNI on port 80 and 443; error bodies and headers keep the Apache-style surface; PHP 8.4 and MariaDB 11.4 LTS.
+- Embed widget updated in place for the current map without changing the embed snippet or asset URLs: `map.php` now merges edge country counts (`edge_count`) and adds `map_regions` and `map_cities`; the widget shows origin/edge dots and arcs, country labels, and a Malaysia state and city view opened from the `MY` marker or `Malaysia` button. Labels use all-time wording (`hit semua masa`). The previous widget files are archived in `assets/embed-history/` so pinned SRI URLs keep working; the legacy `/assets/honeypot-map-embed-v2.js|css` path serves the updated build.
+
 ### [0.9.21] - 30/12/2026
 
 - All dashboard, API, analytics and map data are all-time. Removed the arcade 7-day window, the AI agent 60-day window, the 6-hour behaviour window, the 30-day canary trend slice, and the 6h/24h map, edge and attack-window cutoffs.
-- Public refresh now runs from the `honeypot_refresh` rc.d daemon every 15 seconds instead of the 5-minute cron aggregate. Unchanged snapshots skip the rebuild; daily rollup and snapshots are throttled to 5 minutes and written only when changed.
+- Public refresh moved from the 5-minute cron aggregate to the `honeypot_refresh` rc.d daemon. Unchanged snapshots skip the rebuild; refresh gates are noted in 0.9.22.
 - Dashboard refreshes data through `/serangan/live.php` every 15 seconds by patching the existing DOM. Bar charts, open panels and form state are not re-rendered; only changed values and line charts update.
 - Line charts use a low-to-high value gradient: blue/cyan for low hits, gold/yellow for high hits. Bar charts use the same cyan-to-gold gradient across the full track.
 - AI agent behaviour rows show `UA campuran` or `tanpa UA` instead of `belum pasti`.
