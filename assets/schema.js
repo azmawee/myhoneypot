@@ -95,7 +95,7 @@
     var BEHAVIOUR_FEATURE_KEYS = ['consistent_pct', 'interval_hosts', 'median_interval_s'];
     var VELOCITY_KEYS = ['hosts', 'consistent_pct', 'median_interval_s', 'buckets'];
     var VELOCITY_BUCKETS = ['0-5s', '6-10s', '11-60s', '61-600s', '>600s'];
-    var MAP_ENTRY_KEYS = ['attack_type', 'count', 'critical', 'event', 'last_seen', 'severity'];
+    var MAP_ENTRY_KEYS = ['attack_type', 'count', 'critical', 'crowdsec', 'event', 'last_seen', 'network', 'severity'];
     var ATTACK_WINDOW_KEYS = ['count', 'critical', 'last_seen', 'countries'];
     var ATTACK_DETAIL_KEYS = ['classes', 'confidence', 'rules', 'subtypes', 'vectors'];
     var ATTACK_DETAIL_ROW_KEYS = ['critical', 'hits', 'value'];
@@ -107,7 +107,7 @@
     var TREND_KEYS = ['critical', 'date', 'hits', 'top_types'];
     var LURE_HEALTH_KEYS = ['group', 'hits', 'key', 'label', 'last_seen', 'silent_days', 'status'];
     var FUNNEL_KEYS = ['name', 'pct', 'sources'];
-    var ATTCK_KEYS = ['basis', 'basis_note', 'hits', 'id', 'name', 'sources', 'variant'];
+    var ATTCK_KEYS = ['basis', 'basis_note', 'crowdsec', 'hits', 'id', 'name', 'network', 'sources', 'variant'];
     var BEHAVIOUR_LABEL_KEYS = ['hits', 'hosts', 'name'];
     var AI_AGENT_KEYS = ['confidence', 'country', 'families', 'first_seen', 'hits', 'host_id', 'last_seen', 'rules'];
     var CANARY_KEYS = ['events', 'fetch', 'hits', 'hosts', 'keys', 'last_seen', 'trend', 'use'];
