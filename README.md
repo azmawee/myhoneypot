@@ -1517,6 +1517,22 @@ This project demonstrates:
 - Harden field whitelisting for lure sources and recent events.
 - Add clear fallback error state in the dashboard.
 
+## Latest public endpoints (Jan 2027)
+
+Old endpoints (`api.php`, `map.php`, `waf-feed.php`, `siem.php`, `download.php`) are unchanged and remain supported.
+
+| Endpoint | Output | Notes |
+| --- | --- | --- |
+| `/serangan/events.php` | JSON event feed | Sanitized event-level rows, cursor pagination, `limit` 1-100, `ua_hash` (SHA-256 prefix, never raw UA), TLP:GREEN |
+| `/serangan/network.php` | JSON aggregates | Suricata signatures, CrowdSec scenarios, top CVE/products by targeting, all-time, TLP:GREEN |
+| `/serangan/delta.php` | JSON delta | Difference between the two latest daily snapshots (hits, attack types, countries, ATT&CK, agents) |
+| `/serangan/health.php` | JSON status | Snapshot status, `data_age_seconds`, `stale`, schema, classifier and ATT&CK versions |
+| `/serangan/jejak-serangan.php` | JSON | `?q=` / `?source=` search hosts or `?host=<id>` timeline + ATT&CK chain + playbook + `related_hosts`; `&export=1` evidence bundle; TLP:GREEN |
+| `/serangan/perkaitan.php` | JSON | `?pivot=attack_type\|attack_subtype\|cve\|product\|owasp\|rule_id\|lure\|tool\|ua_hash\|canary\|signature\|scenario&value=...&limit=&offset=` returns related hosts with confidence, sources, first/last seen, `new_24h`, related pivots and 30-day trend |
+| `/serangan/partner.php` | JSON event feed | Requires `X-API-Key` header (or Bearer), TLP:AMBER, every request logged in `hp_partner_audit`; keys generated from admin Hunt page |
+
+Newer aggregates also expose `network` and `crowdsec` source counts on `map_countries`, `map_lines` and `attck` rows. `attack_types` may contain `Network Alert` and `CrowdSec Alert`. `extra` keeps `X06` (CrowdSec) and `X07` (Suricata excluding noise).
+
 ## Links
 
 - Live stats: [https://freebsd.my/serangan/](https://freebsd.my/serangan/)
