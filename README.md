@@ -71,9 +71,12 @@ This repo publishes a cleaned public layer instead. You get aggregate data for s
 | --- | --- | --- |
 | Views | Analytics page | 15 views: overview, MITRE ATT&CK, timeline, attacks, severity, sources, geo, behaviour, classification, hall of fame, WAF, events, replay, compare, heatmap |
 | Serangan Network | Dashboard | Passive network sensor (Suricata) alerts, all-time, noise category filtered out; KPI strip, signatures and latest alerts with signature, severity, host ID and country. Hidden when there are no rows |
-| Cubaan Akses | Dashboard | CrowdSec access attempt summary strip (`cubaan`, `scenario`, `ban`, `teratas`) and the latest attempts table in a 10-row scroll box (scenario, host ID, country, events, ban). Hidden when there are no rows. RISIKO codes `X06` `Cubaan akses` and `X07` `Alert network` count both sources |
+| Page layout | Dashboard | Top to bottom: heat map with 14 summary tiles, `Kritikal`, daily trend, `Top 10 sumber` (closed by default), `Jejak Serangan`, AI agents, agent score, then the remaining blocks. The admin activity table is open by default and shows 5 rows per group |
+| Kritikal | Dashboard | Five tiles: canary token use, Agent AI (70+) and `critical` severity attacks, one entry per host, type and day. The two newest token entries always get a place. Click a tile for the full host trail |
+| Host trail | Dashboard | Playbook grouped into tiles (malware, CVE, scanner, webshell, AI agent files, API/debug, secrets/config, admin panel, other), with the first-seen order of groups and the full sequence collapsed |
+| Cubaan Akses | Dashboard | CrowdSec access attempt summary strip (`cubaan`, `scenario`, `ban`, `teratas`) and the latest attempts table in a 10-row scroll box (scenario, host ID, country, events, ban). Hidden when there are no rows. `Jenis Serangan` (formerly `Risiko`) codes `X06` `Cubaan akses` and `X07` `Alert network` count both sources |
 | AI agents | Dashboard | Families such as ARTEX, CyberStrikeAI, HexStrike, RedAmon, Strix, Shannon; `named` or `behavior`; all-time; `Updated` and `Last seen`. Summary panel labels this count `Jenis AI` |
-| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal. Summary panel shows `Agent AI (skor 70+)` from `agent_totals.likely_ai` and `Skor agent 7+` for every scored visitor |
+| Agent score | Dashboard | Pra-agent and Agent AI counts, estimated tokens burned, estimated USD cost, top reasons with tooltips, filter Semua/Pra-agent/Agent AI, click a row for the detail modal. The list shows `Terakhir` (time since last seen) and `Masa bermain` (first seen to last seen, hour precision, idle time included). Summary panel shows `Agent AI (skor 70+)` from `agent_totals.likely_ai` and `Skor agent 7+` for every scored visitor |
 | Canary token | Dashboard | Dead keys fetched or used, all-time daily trend, per-visitor tokens and reuse hits. Summary `Token umpan` is deduped per host + token + type in 5 minute buckets; `Guna token` is the raw per-event canary use count |
 | Arcade trap | Dashboard | Session ID, game, level, game score, duration, active state, action playback, plus summary stats: new sessions in 24h, popular game, average play time, average moves per session |
 | Trend charts | Dashboard | Daily hits and canary fetch/use sparklines drawn as a vertical hit-value gradient: blue/cyan at low values, gold/yellow at high values. Dots follow their own value; interval picker (Semua, Harian, Mingguan, Bulanan), relative labels, click-through modal for day detail |
@@ -495,7 +498,7 @@ Cron (`hp_cron_agent_alert()`) checks Agent AI rows (score 70 and above) after r
 
 - Generic webhook: `HP_AGENT_ALERT_WEBHOOK` env or `hp_agent_alert_webhook` config key. It POSTs JSON with `event: agent_ai`, `host_id`, `country`, `score`, `class`, `reasons` (labels), `requests`, `tokens`, `at` and `url`. No IP, prompt or raw header is included.
 - Telegram: `HP_AGENT_ALERT_TELEGRAM_BOT_TOKEN` and `HP_AGENT_ALERT_TELEGRAM_CHAT_ID` env, or `hp_agent_alert_telegram_bot_token` and `hp_agent_alert_telegram_chat_id` config keys. It calls `sendMessage` with the same short summary.
-- With neither configured, cron skips alerts quietly. Send failures record `sent: 0` and retry after the next 24 hour window.
+- With neither configured, cron skips alerts quietly. Send failures record `sent: 0` and retry after 15 minutes.
 
 ### Limits
 
@@ -851,7 +854,7 @@ Top level fields from `schema_version` 1 or 2:
 - `owasp_coverage`
 - `map_countries`
 - `map_lines`
-- `top_sources`
+- `top_sources` (ten hosts ordered by `hits`, then `last_seen`)
 - `recent`
 - `admin_activity`
 - `journeys`
@@ -1179,6 +1182,12 @@ This project demonstrates:
 - One authoritative Markdown document, so public explanations cannot drift apart across files.
 
 ## Changelog
+
+### [0.9.25] - 03/01/2027
+
+- `top_sources` is now ordered by hits instead of the internal score, so the ten listed hosts can differ from earlier snapshots.
+- Dashboard adds the `Kritikal` block and grouped playbook in the host trail; the heat map and summary tiles move to the top.
+- `Risiko` is renamed to `Jenis Serangan`; agent score rows add `Masa bermain`.
 
 ### [0.9.24] - 31/12/2026
 
